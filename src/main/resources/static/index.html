@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Idea Board</title>
+<meta name="description" content="A corkboard for catching ideas.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/alazsays.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/app.js" defer></script>
+</head>
+<body>
+
+<div id="viewport" aria-label="Corkboard">
+  <div id="board">
+    <div id="notes"></div>
+    <svg id="strings" width="6000" height="4000" viewBox="0 0 6000 4000" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <filter id="string-blur" x="-5%" y="-5%" width="110%" height="110%">
+          <feGaussianBlur stdDeviation="2.2"/>
+        </filter>
+      </defs>
+      <g id="string-shadows"></g>
+      <g id="string-lines"></g>
+      <g id="string-hits"></g>
+    </svg>
+  </div>
+</div>
+
+<div id="hint" role="status" aria-live="polite"></div>
+
+<div id="zoom" class="chip">
+  <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+  <button type="button" id="zoom-reset" aria-label="Reset zoom"><span id="zoom-label">100%</span></button>
+  <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+</div>
+
+<button type="button" id="archive-btn" class="chip" aria-label="Open archive" title="Archive · dismissed : followed up">
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 5h18v4H3zM5 9h14v10H5zM9 12h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+  <span class="cnt cnt-d" id="btn-count-d">0</span><span class="cnt-sep">:</span><span class="cnt cnt-f" id="btn-count-f">0</span>
+</button>
+
+<nav id="tray" aria-label="Tray">
+  <div class="tray-group">
+    <button type="button" class="stack paper-yellow" data-paper="yellow" aria-label="New yellow note"></button>
+    <button type="button" class="stack paper-white" data-paper="white" aria-label="New white note"></button>
+  </div>
+  <div class="tray-sep"></div>
+  <div class="tray-group spools">
+    <button type="button" class="spool" data-color="red" aria-label="Red string"></button>
+    <button type="button" class="spool" data-color="blue" aria-label="Blue string"></button>
+    <button type="button" class="spool" data-color="green" aria-label="Green string"></button>
+    <button type="button" class="spool" data-color="black" aria-label="Black string"></button>
+  </div>
+  <div class="tray-sep"></div>
+  <div class="tray-group">
+    <div class="stamp" data-stamp="dismissed" role="button" tabindex="0" aria-label="Dismissed stamp — drag onto a note">
+      <img class="stamp-img" src="/assets/stamp.webp" alt="" draggable="false">
+      <span class="stamp-face">DISMISSED</span>
+    </div>
+    <div class="stamp" data-stamp="followed" role="button" tabindex="0" aria-label="Followed up stamp — drag onto a note">
+      <img class="stamp-img" src="/assets/stamp.webp" alt="" draggable="false">
+      <span class="stamp-face">FOLLOWED UP</span>
+    </div>
+  </div>
+  <div class="tray-sep"></div>
+  <div class="tray-group">
+    <div id="trash" aria-label="Trash — drag a loose note here">
+      <img src="/assets/trash.webp" alt="" draggable="false">
+    </div>
+  </div>
+</nav>
+
+<div id="editor-backdrop" hidden>
+  <div id="editor" class="paper-yellow">
+    <textarea id="editor-text" maxlength="120" rows="4" spellcheck="false" aria-label="Your idea" placeholder="your idea…"></textarea>
+    <div id="editor-count"></div>
+  </div>
+  <p id="editor-help">Enter to finish · Esc to cancel</p>
+</div>
+
+<aside id="archive-panel" aria-label="Archive" aria-hidden="true">
+  <header>
+    <h2>Archive</h2>
+    <button type="button" id="archive-close" aria-label="Close archive">×</button>
+  </header>
+  <section id="archive-stats">
+    <div class="stat-row">
+      <span class="stat stat-d"><b id="count-d">0</b> dismissed</span>
+      <span class="stat-ratio" id="count-ratio">0 : 0</span>
+      <span class="stat stat-f"><b id="count-f">0</b> followed up</span>
+    </div>
+    <div class="ratio-bar"><span id="ratio-d"></span><span id="ratio-f"></span></div>
+    <p id="ratio-text"></p>
+  </section>
+  <div id="archive-tabs" role="tablist">
+    <button type="button" role="tab" data-filter="all" class="active">All</button>
+    <button type="button" role="tab" data-filter="dismissed">Dismissed</button>
+    <button type="button" role="tab" data-filter="followed">Followed up</button>
+  </div>
+  <div id="archive-list"></div>
+</aside>
+
+<div id="drag-layer" aria-hidden="true"></div>
+
+</body>
+</html>

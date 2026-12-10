@@ -1,0 +1,11 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# raw, full-size source images (web-sized copies live in src/main/resources/static/assets)
+/*.png
+/*.jpg
+/*.ttf
+node_modules/
+.wrangler/

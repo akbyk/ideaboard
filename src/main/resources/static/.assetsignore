@@ -1,0 +1,2 @@
+# Spring-only error pages; Cloudflare uses 404.html instead
+error/

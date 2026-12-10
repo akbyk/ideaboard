@@ -1,0 +1,6 @@
+@font-face { font-family: "AlazSays"; src: url("/assets/alazsays.woff2") format("woff2"); font-display: swap; }
+html, body { height: 100%; margin: 0; }
+body { background: #8a5a2b url("/assets/cork.webp") repeat; display: grid; place-items: center; font-family: "AlazSays", "Segoe Print", cursive; }
+.err { background: #fbe27a; padding: 32px 40px; transform: rotate(-2deg); box-shadow: 0 10px 24px rgba(0,0,0,.35); text-align: center; }
+.big { font-size: 34px; margin: 0 0 12px; color: #2b2116; }
+a { color: #2b2116; font-size: 22px; }

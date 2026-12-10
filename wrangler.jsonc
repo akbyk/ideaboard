@@ -1,0 +1,11 @@
+{
+  // Cloudflare Workers config: serves the static frontend only (no Worker script needed).
+  // Deploy with:  npx wrangler deploy
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ideaboard",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./src/main/resources/static",
+    "not_found_handling": "404-page"
+  }
+}
