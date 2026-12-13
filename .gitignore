@@ -9,3 +9,4 @@ target/
 /*.ttf
 node_modules/
 .wrangler/
+desktop/dist/

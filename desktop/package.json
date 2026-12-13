@@ -1,0 +1,63 @@
+{
+  "name": "ideaboard-desktop",
+  "productName": "Idea Board",
+  "version": "0.1.0",
+  "description": "A corkboard for catching ideas",
+  "author": "Alaz",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.alaz.ideaboard",
+    "productName": "Idea Board",
+    "copyright": "Copyright © 2026 Alaz",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "../src/main/resources/static",
+        "to": "static",
+        "filter": [
+          "**/*",
+          "!error/**",
+          "!_headers",
+          "!.assetsignore",
+          "!404.html",
+          "!robots.txt"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Idea Board",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "IdeaBoard-Setup-${version}.${ext}"
+    }
+  }
+}

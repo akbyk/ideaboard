@@ -61,6 +61,37 @@ The server only serves static files. It is set up for the public web:
 - Error pages never include stack traces or exception details.
 - In the browser, user text is only ever written with `textContent` or `value`, never as HTML, so notes can't inject scripts. Saved data is checked and cleaned when it loads.
 
+## Desktop app (Windows)
+
+The `desktop/` folder wraps the same web app in Electron, so it runs as a normal Windows program with its own icon and installer. It reads `src/main/resources/static` directly, so any change to the web app shows up in the desktop app too.
+
+Try it in a window while developing (you need Node.js):
+
+```
+cd desktop
+npm install
+npm start
+```
+
+F11 toggles fullscreen. In this dev mode F12 opens the developer tools.
+
+Build the installer:
+
+```
+cd desktop
+npm run dist
+```
+
+The installer is created at `desktop/dist/IdeaBoard-Setup-0.1.0.exe`. Double-click it to install. It adds a desktop shortcut and a Start menu entry.
+
+Good to know:
+
+- The board is saved in the app's own storage (`%APPDATA%\Idea Board`), so it is separate from the board on the website. Uninstalling keeps it.
+- The first build on Windows can fail with "Cannot create symbolic link: A required privilege is not held by the client". Turn on Developer Mode (Settings, then For developers), or run the terminal as administrator, and build again.
+- The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time. Click More info, then Run anyway. Removing the warning needs a paid code-signing certificate.
+- Same safety rules as the website: the page cannot reach Node or your files, the same Content-Security-Policy is applied, it can't open other sites, and it requests no permissions.
+- Only one copy runs at a time, because two copies would fight over the same saved board.
+
 ## Deploying to Cloudflare (recommended)
 
 The app is fully static, so Cloudflare serves the `src/main/resources/static` folder directly. It's free, comes with HTTPS and DDoS protection, and needs no Java on the server.
