@@ -12,6 +12,16 @@
 </head>
 <body>
 
+<header id="titlebar">
+  <img class="tb-icon" src="/favicon.svg" alt="" draggable="false">
+  <span class="tb-title">Idea Board</span>
+  <span id="tb-board"></span>
+  <button type="button" id="tb-add" title="Add a picture" aria-label="Add a picture">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</header>
+<input type="file" id="img-file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+
 <div id="viewport" aria-label="Corkboard">
   <div id="board">
     <div id="notes"></div>
@@ -36,15 +46,41 @@
   <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
 </div>
 
-<button type="button" id="archive-btn" class="chip" aria-label="Open archive" title="Archive · dismissed : followed up">
+<div id="top-right">
+  <a id="github-link" class="icon-btn" href="https://github.com/akbyk/ideaboard" target="_blank" rel="noopener noreferrer" aria-label="Idea Board on GitHub" title="View on GitHub">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+  </a>
+  <button type="button" id="export-img-btn" class="icon-btn stroke" aria-label="Download the board as a picture" title="Download the board as a picture">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></svg>
+  </button>
+  <button type="button" id="settings-btn" class="icon-btn stroke" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings-panel">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+  <button type="button" id="boards-btn" class="icon-btn stroke" aria-label="Corkboards" title="Corkboards" aria-expanded="false" aria-controls="boards-panel" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="15" height="12" rx="1.5"/><path d="M7 20h13a1 1 0 0 0 1-1V9"/><path d="M7 9h4M7 12h7"/></svg>
+  </button>
+  <button type="button" id="archive-btn" class="chip" aria-label="Open archive" title="Archive · dismissed : followed up">
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 5h18v4H3zM5 9h14v10H5zM9 12h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
   <span class="cnt cnt-d" id="btn-count-d">0</span><span class="cnt-sep">:</span><span class="cnt cnt-f" id="btn-count-f">0</span>
 </button>
+</div>
 
 <nav id="tray" aria-label="Tray">
   <div class="tray-group">
-    <button type="button" class="stack paper-yellow" data-paper="yellow" aria-label="New yellow note"></button>
-    <button type="button" class="stack paper-white" data-paper="white" aria-label="New white note"></button>
+    <div id="swatches" role="radiogroup" aria-label="Sticky note colour">
+      <button type="button" role="radio" class="swatch" data-color="yellow" aria-label="Yellow"></button>
+      <button type="button" role="radio" class="swatch" data-color="pink" aria-label="Pink"></button>
+      <button type="button" role="radio" class="swatch" data-color="blue" aria-label="Blue"></button>
+      <button type="button" role="radio" class="swatch" data-color="green" aria-label="Green"></button>
+      <button type="button" role="radio" class="swatch" data-color="orange" aria-label="Orange"></button>
+      <button type="button" role="radio" class="swatch" data-color="purple" aria-label="Purple"></button>
+    </div>
+    <button type="button" id="postit-stack" class="stack paper-yellow" data-paper="yellow" aria-label="New sticky note"></button>
+    <button type="button" class="stack paper-white" data-paper="white" aria-label="New torn white note"></button>
+    <div class="wide-stacks">
+      <button type="button" class="stack paper-spiral" data-paper="spiral" aria-label="New notebook page note"></button>
+      <button type="button" class="stack paper-grid" data-paper="grid" aria-label="New grid paper strip"></button>
+    </div>
   </div>
   <div class="tray-sep"></div>
   <div class="tray-group spools">
@@ -66,6 +102,9 @@
   </div>
   <div class="tray-sep"></div>
   <div class="tray-group">
+    <div id="archive-box" aria-label="Archive box: drag a stamped note here" title="Archive box: drop a stamped note here" hidden>
+      <img src="/assets/archive.webp" alt="" draggable="false">
+    </div>
     <div id="trash" aria-label="Trash — drag a loose note here">
       <img src="/assets/trash.webp" alt="" draggable="false">
     </div>
@@ -73,19 +112,27 @@
 </nav>
 
 <div id="editor-backdrop" hidden>
-  <div id="editor" class="paper-yellow">
-    <textarea id="editor-text" maxlength="120" rows="4" spellcheck="false" aria-label="Your idea" placeholder="your idea…"></textarea>
-    <div id="editor-count"></div>
+  <div id="editor-row">
+    <div id="editor-spacer"></div>
+    <div id="editor" class="paper-yellow">
+      <textarea id="editor-text" maxlength="120" rows="4" spellcheck="false" aria-label="Your idea" placeholder="your idea…"></textarea>
+      <canvas id="editor-canvas" aria-hidden="true"></canvas>
+      <div id="editor-count"></div>
+    </div>
+    <div id="editor-tools">
+      <button type="button" id="editor-pencil" class="icon-btn stroke" aria-pressed="false" aria-label="Draw on the note" title="Draw on the note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.83 2.83 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
+      <button type="button" id="editor-clear" class="icon-btn stroke" aria-label="Clear the drawing" title="Clear the drawing" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
+    </div>
   </div>
   <p id="editor-help">Enter to finish · Esc to cancel</p>
 </div>
 
-<aside id="archive-panel" aria-label="Archive" aria-hidden="true">
+<aside id="archive-panel" class="side-panel" aria-label="Archive" aria-hidden="true">
   <header>
     <h2>Archive</h2>
-    <button type="button" id="archive-close" aria-label="Close archive">×</button>
+    <button type="button" id="archive-close" class="panel-close" aria-label="Close archive">×</button>
   </header>
-  <section id="archive-stats">
+  <section id="archive-stats" class="panel-stats">
     <div class="stat-row">
       <span class="stat stat-d"><b id="count-d">0</b> dismissed</span>
       <span class="stat-ratio" id="count-ratio">0 : 0</span>
@@ -101,6 +148,94 @@
   </div>
   <div id="archive-list"></div>
 </aside>
+
+<section id="settings-panel" role="dialog" aria-label="Settings" hidden>
+  <header>
+    <h2>Settings</h2>
+    <button type="button" id="settings-close" aria-label="Close settings">×</button>
+  </header>
+
+  <div class="set-group">
+    <h3>Note font</h3>
+    <div id="font-options" role="radiogroup" aria-label="Note font">
+      <button type="button" role="radio" aria-checked="true" class="font-opt selected" data-font="hand"><span class="font-name">Handwriting</span><span class="font-sample">a quick idea</span></button>
+      <button type="button" role="radio" aria-checked="false" class="font-opt" data-font="dyslexic"><span class="font-name">OpenDyslexic</span><span class="font-sample">a quick idea</span></button>
+      <button type="button" role="radio" aria-checked="false" class="font-opt" data-font="regular"><span class="font-name">Regular</span><span class="font-sample">a quick idea</span></button>
+    </div>
+  </div>
+
+  <div class="set-group">
+    <h3>Stamps</h3>
+    <label class="check-row">
+      <input type="checkbox" id="set-stamp-archive" checked>
+      <span>Stamping a note sends it straight to the archive</span>
+    </label>
+    <p class="set-help">Turn this off to keep stamped notes on the board. An archive box then appears on the tray: drop a stamped note in it when you are done.</p>
+  </div>
+
+  <div class="set-group">
+    <h3>Your notes</h3>
+    <div class="button-row">
+      <button type="button" id="export-text" class="plain-btn">Export as text</button>
+      <button type="button" id="import-open" class="plain-btn">Import…</button>
+    </div>
+    <p class="set-help">Export saves this board as a text file. Import adds notes from such a file (or a plain list, one idea per line).</p>
+  </div>
+
+  <div class="set-group" id="shortcut-group" hidden>
+    <h3>Quick note shortcut</h3>
+    <p class="set-help">Works from any program while Idea Board is running. It opens the paper you used last.</p>
+    <div class="shortcut-row">
+      <div id="shortcut-keys" aria-live="polite"></div>
+      <button type="button" id="shortcut-change">Change</button>
+      <button type="button" id="shortcut-reset">Reset</button>
+    </div>
+    <p id="shortcut-status" role="status"></p>
+  </div>
+</section>
+
+<aside id="boards-panel" class="side-panel" aria-label="Corkboards" aria-hidden="true">
+  <header>
+    <h2>Corkboards</h2>
+    <button type="button" id="boards-close" class="panel-close" aria-label="Close corkboards">×</button>
+  </header>
+  <section class="panel-stats">
+    <div class="stat-row">
+      <span class="stat">Corkboards</span>
+      <span class="stat-ratio" id="boards-count">1 of 5</span>
+    </div>
+    <div class="ratio-bar"><span id="boards-fill"></span></div>
+    <p class="panel-help">Click a board to open it. Each board has its own notes, strings and archive.</p>
+  </section>
+  <div id="boards-list"></div>
+</aside>
+
+<div id="import-backdrop" class="modal-backdrop" hidden>
+  <section id="import-dialog" role="dialog" aria-labelledby="import-title">
+    <h2 id="import-title">Import notes</h2>
+    <p class="set-help">Paste the whole text of an exported file, or a list with one idea per line. The notes are added to this board.</p>
+    <textarea id="import-text" spellcheck="false" aria-label="Text to import" placeholder="Paste here…"></textarea>
+    <p id="import-status" role="status"></p>
+    <div class="button-row end">
+      <button type="button" id="import-cancel" class="plain-btn">Cancel</button>
+      <button type="button" id="import-go" class="plain-btn primary">Import</button>
+    </div>
+  </section>
+</div>
+
+<div id="tear-backdrop" class="modal-backdrop" hidden>
+  <div id="tear-box">
+    <h2>Tear the edges</h2>
+    <p id="tear-help">Drag across the picture to tear a piece off. Repeat as much as you like.</p>
+    <div id="tear-stage"><canvas id="tear-canvas" aria-label="Picture to tear"></canvas></div>
+    <div class="button-row center">
+      <button type="button" id="tear-undo" class="plain-btn">Undo tear</button>
+      <button type="button" id="tear-reset" class="plain-btn">Start over</button>
+      <button type="button" id="tear-cancel" class="plain-btn">Cancel</button>
+      <button type="button" id="tear-done" class="plain-btn primary">Put it on the board</button>
+    </div>
+  </div>
+</div>
 
 <div id="drag-layer" aria-hidden="true"></div>
 

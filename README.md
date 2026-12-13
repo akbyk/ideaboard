@@ -27,12 +27,18 @@ mvn test
 | Action | How |
 |---|---|
 | New idea | Click a paper stack, type, press Enter, then click to pin it |
+| Sticky-note colour | Click a colour dot next to the sticky-note stack |
+| Draw on a note | While writing, click the pencil next to the paper. Ctrl+Z undoes a line |
 | Move a pinned note | Double-click it to unpin, drag it, drop it (it pins itself again) |
 | Edit | Double-click a loose (unpinned) note |
 | Delete | Drag a loose note onto the trash |
 | Connect notes | Click a yarn spool, click note A, then click note B. Esc stops |
 | Cut a string | Double-click the string |
 | Review | Drag DISMISSED or FOLLOWED UP onto a note. It goes to the archive |
+| Keep stamped notes on the board | Settings, untick "Stamping a note sends it straight to the archive". Then drop stamped notes in the archive box on the tray |
+| Undo / redo | Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) |
+| Export / import notes | Settings, Export as text / Import (paste the file, or a list with one idea per line) |
+| Save the board as a picture | Download button, top right (high-resolution PNG) |
 | Archive | Top-right button. Shows the dismissed : followed up count |
 | Pan / zoom | Drag the empty board / mouse wheel, pinch, or ctrl+scroll |
 
@@ -43,6 +49,7 @@ Each visitor's board is saved in **their own browser** (localStorage). Nothing i
 - different browsers and devices see different boards
 - clearing browser data wipes that browser's board
 - there are no accounts, no database and no user data on your server to leak
+- to move a board, use Settings, Export as text, then Import on the other side
 
 ## Security
 
@@ -75,6 +82,15 @@ npm start
 
 F11 toggles fullscreen. In this dev mode F12 opens the developer tools.
 
+The window is borderless: the app draws its own top bar, with the usual minimise, maximise and close buttons on it.
+
+**Desktop-only extras:**
+
+- **Corkboards** (the button left of the archive counter): up to 5 boards, each with its own notes, strings and archive. Rename, delete or add boards there. The current board's name is in the title bar.
+- **Pictures**: the + in the title bar opens a file picker. Drag across the picture to tear pieces off (Undo tear / Start over if you change your mind), then "Put it on the board". Before you pin it, + and − make it bigger or smaller. Double-click a pinned picture to unpin it, double-click again to pick it up and resize it. Pictures are stored on this computer (inside the app's data), so they are included in a text export but not on the website.
+
+**Quick note hotkey.** Press `Alt+Shift+N` from any program and Idea Board comes to the front with the editor open on the paper you used last (sticky note colour, white, notebook page or grid strip). It only works while the app is running. Change it in Settings (gear icon): click Change, press the new keys, done. A shortcut must include Ctrl, Alt or the Windows key, and it is refused if another program already uses it.
+
 Build the installer:
 
 ```
@@ -90,6 +106,7 @@ Good to know:
 - The first build on Windows can fail with "Cannot create symbolic link: A required privilege is not held by the client". Turn on Developer Mode (Settings, then For developers), or run the terminal as administrator, and build again.
 - The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time. Click More info, then Run anyway. Removing the warning needs a paid code-signing certificate.
 - Same safety rules as the website: the page cannot reach Node or your files, the same Content-Security-Policy is applied, it can't open other sites, and it requests no permissions.
+- Closing the window quits the app, and the hotkey stops working with it.
 - Only one copy runs at a time, because two copies would fight over the same saved board.
 
 ## Deploying to Cloudflare (recommended)
@@ -127,3 +144,11 @@ The image runs as a non-root user.
 ## Assets
 
 The web-sized images and the font are in `src/main/resources/static/assets/`. The full-size originals in the project root are git-ignored. Before going public, fill in `Image Sources.txt` and make sure each image's license allows use on a public website.
+
+## Settings, fonts and credits
+
+The gear icon (top right, next to the GitHub icon) opens Settings. You can switch the note font between Handwriting (default), OpenDyslexic and Regular. The choice is saved in the browser or app and applies to notes, the editor and the archive.
+
+The sticky-note colours are recoloured copies of the yellow note, and the archive box is a recoloured file-drawer icon.
+
+OpenDyslexic is included under the SIL Open Font License; the license text is in `static/assets/OpenDyslexic-LICENSE.txt`.
