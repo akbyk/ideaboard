@@ -1,26 +1,27 @@
-corkboard
+Images used by the app (src/main/resources/static/assets)
+
+cork
 https://unsplash.com/photos/a-close-up-view-of-a-brown-surface-KsAo8ouBn8A
+Unsplash License
 
-paper1
-https://www.vecteezy.com/png/81918069-torn-white-paper-with-rough-edges-isolated-on-transparent-background
+stamp
+https://commons.wikimedia.org/wiki/File:Stempel,_Stempelkissen,_Stempelfarbe.jpg
+CC0 1.0 (cut out of the photo and brightened)
 
-paper2
-https://www.vecteezy.com/png/84578883-yellow-sticky-note-paper-isolated-on-a-transparent-background-isolated-on-transparent-background
+paper-*, pin, yarn, trash, archive
+Made for this project with tools/make-images.py
 
-pin1
-https://www.vecteezy.com/png/75027240-a-red-push-button
+icon-*, desktop/build/icon.*
+Made for this project from the note and the pin above (icon-maskable also uses the cork)
 
-yarn
-https://www.pngwing.com/en/free-png-dyigd/download
 
-trash
-<a href="https://www.vecteezy.com/free-png/trash-bin">Trash Bin PNGs by Vecteezy</a>
+No longer used (replaced December 2026, licences did not suit an app that is given to others)
 
-paper3
-https://www.vecteezy.com/png/48234254-torn-paper-edges-checkered-background
-
-titlepaper1
-https://www.vecteezy.com/png/65816391-white-ripped-paper
-
-titlepaper2
-https://www.vecteezy.com/png/37152706-ripped-paper-scrapbook
+paper1       https://www.vecteezy.com/png/81918069-torn-white-paper-with-rough-edges-isolated-on-transparent-background
+paper2       https://www.vecteezy.com/png/84578883-yellow-sticky-note-paper-isolated-on-a-transparent-background-isolated-on-transparent-background
+pin1         https://www.vecteezy.com/png/75027240-a-red-push-button
+yarn         https://www.pngwing.com/en/free-png-dyigd/download
+trash        https://www.vecteezy.com/free-png/trash-bin
+paper3       https://www.vecteezy.com/png/48234254-torn-paper-edges-checkered-background
+titlepaper1  https://www.vecteezy.com/png/65816391-white-ripped-paper
+titlepaper2  https://www.vecteezy.com/png/37152706-ripped-paper-scrapbook

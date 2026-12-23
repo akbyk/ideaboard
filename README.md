@@ -200,12 +200,10 @@ The image runs as a non-root user.
 
 ## Assets
 
-The web-sized images and the font are in `src/main/resources/static/assets/`. The full-size originals in the project root are git-ignored. Before going public, fill in `Image Sources.txt` and make sure each image's license allows use on a public website.
+The web-sized images and the font are in `src/main/resources/static/assets/`. The papers, pin, yarn, bin, archive drawer and app icon were made for this project; `tools/make-images.py` draws them all except the icon, which is put together from the note and the pin. The stamp is cut from a CC0 photo on Wikimedia Commons and the cork is from Unsplash. `Image Sources.txt` has the links.
 
 ## Settings, fonts and credits
 
 The gear icon (top right) opens Settings. You can switch the note font between Handwriting (default), OpenDyslexic and Regular. The choice is saved in the browser or app and applies to notes, the editor and the archive.
-
-The sticky-note colours are recoloured copies of the yellow note, and the archive box is a recoloured file-drawer icon.
 
 OpenDyslexic is included under the SIL Open Font License; the license text is in `static/assets/OpenDyslexic-LICENSE.txt`.

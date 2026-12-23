@@ -5,7 +5,7 @@
  * network when there is one, so a new deploy shows up right away; the saved copy
  * is only used offline. Pictures and fonts never change, so they come from the copy.
  */
-const CACHE = 'ideaboard-2';
+const CACHE = 'ideaboard-3';
 const PAPERS = ['yellow', 'pink', 'blue', 'green', 'orange', 'purple', 'white', 'grid', 'spiral'];
 const FILES = [
   '/', '/scrapbook.html', '/css/style.css', '/css/scrapbook.css',
