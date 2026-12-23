@@ -12,7 +12,7 @@
  * so it is separate from the board on the website.
  */
 
-const { app, BrowserWindow, Menu, globalShortcut, ipcMain, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, ipcMain, nativeImage, protocol, screen, session, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
@@ -20,9 +20,6 @@ const fsSync = require('node:fs');
 const SCHEME = 'app';
 const HOST = 'ideaboard';
 const ORIGIN = `${SCHEME}://${HOST}`;
-
-// The GitHub icon in the app opens this page in the normal browser, and nothing else ever may.
-const REPO_URL = 'https://github.com/akbyk/ideaboard';
 
 // Alt+Shift+N avoids AltGr (Ctrl+Alt) on Turkish and other keyboards, and common IDE/browser shortcuts.
 const DEFAULT_SHORTCUT = 'Alt+Shift+N';
@@ -135,6 +132,72 @@ function writeSettings(data) {
   } catch { /* the shortcut still works for this session */ }
 }
 
+// ------------------------------------------------------------ daily backups
+
+const BACKUP_DIR = () => path.join(app.getPath('userData'), 'backups');
+const BACKUP_RE = /^ideaboard-\d{4}-\d{2}-\d{2}\.json$/;
+const BACKUPS_KEPT = 7;
+
+function backupFile() {
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  return path.join(BACKUP_DIR(), `ideaboard-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.json`);
+}
+
+async function saveBackup(text) {
+  if (typeof text !== 'string' || !text.startsWith('{"app":"ideaboard-backup"')) return false;
+  const file = backupFile();
+  try {
+    await fs.mkdir(BACKUP_DIR(), { recursive: true });
+    await fs.writeFile(file + '.tmp', text);
+    await fs.rename(file + '.tmp', file);
+    const old = (await fs.readdir(BACKUP_DIR())).filter((f) => BACKUP_RE.test(f)).sort().slice(0, -BACKUPS_KEPT);
+    for (const f of old) await fs.unlink(path.join(BACKUP_DIR(), f));
+    return true;
+  } catch { return false; }
+}
+
+// ------------------------------------------------------------- system tray
+
+let tray = null;
+let quitting = false;              // true once the app is really closing, not just hiding
+let toldAboutTray = false;
+
+const keepsRunning = () => readSettings().closeToTray !== false;
+
+function showWindow() {
+  const win = mainWindow;
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function notify(title, body) {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: String(title).slice(0, 100), body: String(body).slice(0, 200) });
+  n.on('click', showWindow);
+  n.show();
+}
+
+function updateTray() {
+  if (!keepsRunning()) {
+    if (tray) { tray.destroy(); tray = null; }
+    return;
+  }
+  if (tray) return;
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 32, height: 32 });
+  tray = new Tray(icon);
+  tray.setToolTip('Idea Board');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open Idea Board', click: showWindow },
+    { label: 'New note', click: () => summon() },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+  ]));
+  tray.on('click', showWindow);
+}
+
 // ------------------------------------------------------------- global shortcut
 
 let mainWindow = null;
@@ -188,7 +251,7 @@ function isOurPage(event) {
 function registerIpc() {
   ipcMain.handle('ib:get-settings', (event) => {
     if (!isOurPage(event)) return null;
-    return { shortcut, active: shortcutActive };
+    return { shortcut, active: shortcutActive, closeToTray: keepsRunning(), version: app.getVersion() };
   });
   ipcMain.handle('ib:set-shortcut', (event, accelerator) => {
     if (!isOurPage(event)) return null;
@@ -197,6 +260,22 @@ function registerIpc() {
   ipcMain.handle('ib:reset-shortcut', (event) => {
     if (!isOurPage(event)) return null;
     return applyShortcut(DEFAULT_SHORTCUT);
+  });
+  ipcMain.handle('ib:set-close-to-tray', (event, on) => {
+    if (!isOurPage(event)) return null;
+    writeSettings({ ...readSettings(), closeToTray: on === true });
+    updateTray();
+    return keepsRunning();
+  });
+  ipcMain.handle('ib:notify', (event, title, body) => {
+    if (isOurPage(event)) notify(title, body);
+  });
+  ipcMain.handle('ib:backup-due', (event) => isOurPage(event) && !fsSync.existsSync(backupFile()));
+  ipcMain.handle('ib:save-backup', (event, text) => (isOurPage(event) ? saveBackup(text) : false));
+  ipcMain.handle('ib:open-backups', async (event) => {
+    if (!isOurPage(event)) return;
+    await fs.mkdir(BACKUP_DIR(), { recursive: true });
+    await shell.openPath(BACKUP_DIR());
   });
 }
 
@@ -210,10 +289,29 @@ function startShortcut() {
   }
 }
 
+/** Where the window was last time, as long as that is still on a connected screen. */
+function lastWindow() {
+  const b = readSettings().window;
+  if (!b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) return { width: 1280, height: 820 };
+  const seen = screen.getAllDisplays().some(({ workArea: a }) =>
+    b.x + b.width > a.x + 120 && b.x < a.x + a.width - 120 && b.y >= a.y - 8 && b.y < a.y + a.height - 60);
+  const size = { width: b.width, height: b.height };
+  return seen ? { x: b.x, y: b.y, ...size } : size;
+}
+
+/** Windows opens a window a few pixels off from what was asked, so saving the plain size would
+    make it grow at every start. Save what was asked for, plus what the user changed since. */
+function rememberWindow(win, asked, opened) {
+  const now = win.getNormalBounds();
+  const bounds = {};
+  for (const k of ['x', 'y', 'width', 'height']) bounds[k] = (asked[k] ?? opened[k]) + now[k] - opened[k];
+  writeSettings({ ...readSettings(), window: { ...bounds, maximized: win.isMaximized() } });
+}
+
 function createWindow() {
+  const asked = lastWindow();
   const win = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    ...asked,
     minWidth: 720,
     minHeight: 520,
     title: 'Idea Board',
@@ -237,15 +335,20 @@ function createWindow() {
     },
   });
 
+  const opened = win.getNormalBounds();
+  if (readSettings().window?.maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
 
   // The board does its own zooming; stop the browser-level pinch zoom from fighting it.
-  win.webContents.setVisualZoomLevelLimits(1, 1);
+  // It has to be set again for every page, and only works once there is one.
+  win.webContents.on('dom-ready', () => { win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {}); });
 
-  // The app never opens windows or leaves its own address.
-  // Only the GitHub icon may open anything, and only the repo page, in the normal browser.
+  // The app never opens windows or leaves its own address. Web links (the GitHub icon,
+  // links written on the back of a note) open in the normal browser; nothing else may.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url === REPO_URL) shell.openExternal(REPO_URL);
+    let target = null;
+    try { target = new URL(url); } catch { /* not a link */ }
+    if (target && (target.protocol === 'https:' || target.protocol === 'http:')) shell.openExternal(target.href);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event, target) => {
@@ -264,6 +367,21 @@ function createWindow() {
 
   win.loadURL(ORIGIN + '/');
   mainWindow = win;
+  // Closing the window keeps the app in the system tray, so the shortcut and reminders still work.
+  win.on('close', (event) => {
+    rememberWindow(win, asked, opened);
+    if (quitting || !tray) return;
+    event.preventDefault();
+    if (win.isFullScreen()) win.setFullScreen(false);
+    win.hide();
+    if (!toldAboutTray && !readSettings().trayExplained) {
+      notify('Idea Board is still running', 'Find it in the system tray. You can turn this off in Settings.');
+      writeSettings({ ...readSettings(), trayExplained: true });
+    }
+    toldAboutTray = true;
+  });
+  win.on('query-session-end', () => { quitting = true; });   // Windows is shutting down
+  win.on('session-end', () => { quitting = true; });
   win.on('closed', () => { mainWindow = null; });
   return win;
 }
@@ -273,12 +391,11 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
+    showWindow();
   });
+
+  app.on('before-quit', () => { quitting = true; });
+  app.setAppUserModelId('dev.alaz.ideaboard');   // Windows shows notifications under this name
 
   app.whenReady().then(() => {
     protocol.handle(SCHEME, handleRequest);
@@ -303,9 +420,10 @@ if (!app.requestSingleInstanceLock()) {
 
     registerIpc();
     startShortcut();
+    updateTray();
     createWindow();
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      if (BrowserWindow.getAllWindows().length === 0) createWindow(); else showWindow();
     });
   });
 

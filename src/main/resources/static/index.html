@@ -4,10 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Idea Board</title>
-<meta name="description" content="A corkboard for catching ideas.">
+<meta name="description" content="Write an idea on a sticky note, pin it up, and decide later. No account: your notes stay in your browser.">
+<meta property="og:title" content="Idea Board">
+<meta property="og:description" content="Write an idea on a sticky note, pin it up, and decide later.">
+<meta property="og:type" content="website">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#3a2412">
+<link rel="apple-touch-icon" href="/assets/icon-192.png">
 <link rel="preload" href="/assets/alazsays.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/cork.webp" as="image" type="image/webp">
 <link rel="stylesheet" href="/css/style.css">
+<script src="/js/shared.js" defer></script>
 <script src="/js/app.js" defer></script>
 </head>
 <body>
@@ -18,12 +26,14 @@
   <span id="tb-board"></span>
   <button type="button" id="tb-add" title="Add a picture" aria-label="Add a picture">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <span>Picture</span>
   </button>
 </header>
 <input type="file" id="img-file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
 
 <div id="viewport" aria-label="Corkboard">
   <div id="board">
+    <div id="areas"></div>
     <div id="notes"></div>
     <svg id="strings" width="6000" height="4000" viewBox="0 0 6000 4000" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs>
@@ -34,35 +44,35 @@
       <g id="string-shadows"></g>
       <g id="string-lines"></g>
       <g id="string-hits"></g>
+      <g id="string-labels"></g>
     </svg>
   </div>
 </div>
 
 <div id="hint" role="status" aria-live="polite"></div>
 
-<div id="zoom" class="chip">
-  <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
-  <button type="button" id="zoom-reset" aria-label="Reset zoom"><span id="zoom-label">100%</span></button>
-  <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+<div id="top-left">
+  <div id="zoom" class="chip">
+    <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+    <button type="button" id="zoom-reset" aria-label="Reset zoom"><span id="zoom-label">100%</span></button>
+    <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+    <button type="button" id="zoom-fit" aria-label="Show all notes" title="Show all notes (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div class="chip" id="undo-chip">
+    <button type="button" id="undo-btn" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button type="button" id="redo-btn" aria-label="Redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  </div>
 </div>
 
-<div id="top-right">
-  <a id="github-link" class="icon-btn" href="https://github.com/akbyk/ideaboard" target="_blank" rel="noopener noreferrer" aria-label="Idea Board on GitHub" title="View on GitHub">
-    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-  </a>
-  <button type="button" id="export-img-btn" class="icon-btn stroke" aria-label="Download the board as a picture" title="Download the board as a picture">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></svg>
-  </button>
-  <button type="button" id="settings-btn" class="icon-btn stroke" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings-panel">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-  </button>
-  <button type="button" id="boards-btn" class="icon-btn stroke" aria-label="Corkboards" title="Corkboards" aria-expanded="false" aria-controls="boards-panel" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="15" height="12" rx="1.5"/><path d="M7 20h13a1 1 0 0 0 1-1V9"/><path d="M7 9h4M7 12h7"/></svg>
-  </button>
-  <button type="button" id="archive-btn" class="chip" aria-label="Open archive" title="Archive · dismissed : followed up">
-  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 5h18v4H3zM5 9h14v10H5zM9 12h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-  <span class="cnt cnt-d" id="btn-count-d">0</span><span class="cnt-sep">:</span><span class="cnt cnt-f" id="btn-count-f">0</span>
-</button>
+<div id="top-right" class="chip">
+  <a id="github-link" href="https://github.com/akbyk/ideaboard" target="_blank" rel="noopener noreferrer" aria-label="Idea Board on GitHub" title="View on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+  <a id="scrapbook-link" href="/scrapbook.html" aria-label="Open the scrapbook" title="Scrapbook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5Z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3"/><path d="M8 7h7M8 10h5"/></svg></a>
+  <button type="button" id="export-img-top" aria-label="Save the board as a picture" title="Save the board as a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></svg></button>
+  <button type="button" id="search-btn" aria-label="Search notes" title="Search notes (Ctrl+F)" aria-expanded="false" aria-controls="search-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+  <button type="button" id="review-btn" aria-label="Look at older ideas again" title="Look at older ideas again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 21h4"/></svg><span id="review-count" hidden></span></button>
+  <button type="button" id="settings-btn" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+  <button type="button" id="boards-btn" aria-label="Corkboards" title="Corkboards" aria-expanded="false" aria-controls="boards-panel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="15" height="12" rx="1.5"/><path d="M7 20h13a1 1 0 0 0 1-1V9"/><path d="M7 9h4M7 12h7"/></svg></button>
+  <button type="button" id="archive-btn" aria-label="Open archive" title="Archive"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 5h18v4H3zM5 9h14v10H5zM9 12h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="cnt cnt-d" id="btn-count-d">0</span>:<span class="cnt cnt-f" id="btn-count-f">0</span></button>
 </div>
 
 <nav id="tray" aria-label="Tray">
@@ -81,6 +91,14 @@
       <button type="button" class="stack paper-spiral" data-paper="spiral" aria-label="New notebook page note"></button>
       <button type="button" class="stack paper-grid" data-paper="grid" aria-label="New grid paper strip"></button>
     </div>
+    <button type="button" id="picture-stack" aria-label="Add a picture" title="Add a picture">
+      <span class="polaroid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 4 3-3 6 5"/><circle cx="16" cy="8" r="2"/></svg></span>
+      <span class="picture-label">picture</span>
+    </button>
+    <button type="button" id="area-tool" aria-pressed="false" aria-label="Mark an area" title="Mark an area: drag a box around notes">
+      <span class="area-icon"></span>
+      <span class="picture-label">area</span>
+    </button>
   </div>
   <div class="tray-sep"></div>
   <div class="tray-group spools">
@@ -105,7 +123,7 @@
     <div id="archive-box" aria-label="Archive box: drag a stamped note here" title="Archive box: drop a stamped note here" hidden>
       <img src="/assets/archive.webp" alt="" draggable="false">
     </div>
-    <div id="trash" aria-label="Trash — drag a loose note here">
+    <div id="trash" aria-label="Trash: drag a note here">
       <img src="/assets/trash.webp" alt="" draggable="false">
     </div>
   </div>
@@ -124,7 +142,7 @@
       <button type="button" id="editor-clear" class="icon-btn stroke" aria-label="Clear the drawing" title="Clear the drawing" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
     </div>
   </div>
-  <p id="editor-help">Enter to finish · Esc to cancel</p>
+  <p id="editor-help">Enter when you are done, Esc to put it away</p>
 </div>
 
 <aside id="archive-panel" class="side-panel" aria-label="Archive" aria-hidden="true">
@@ -138,8 +156,6 @@
       <span class="stat-ratio" id="count-ratio">0 : 0</span>
       <span class="stat stat-f"><b id="count-f">0</b> followed up</span>
     </div>
-    <div class="ratio-bar"><span id="ratio-d"></span><span id="ratio-f"></span></div>
-    <p id="ratio-text"></p>
   </section>
   <div id="archive-tabs" role="tablist">
     <button type="button" role="tab" data-filter="all" class="active">All</button>
@@ -168,23 +184,54 @@
     <h3>Stamps</h3>
     <label class="check-row">
       <input type="checkbox" id="set-stamp-archive" checked>
-      <span>Stamping a note sends it straight to the archive</span>
+      <span>Stamped notes go straight to the archive</span>
     </label>
-    <p class="set-help">Turn this off to keep stamped notes on the board. An archive box then appears on the tray: drop a stamped note in it when you are done.</p>
+    <p class="set-help">If off, they stay on the board until you drop them in the archive box on the tray.</p>
   </div>
 
   <div class="set-group">
-    <h3>Your notes</h3>
+    <h3>This board</h3>
     <div class="button-row">
       <button type="button" id="export-text" class="plain-btn">Export as text</button>
       <button type="button" id="import-open" class="plain-btn">Import…</button>
+      <button type="button" id="export-img-btn" class="plain-btn">Save as picture</button>
     </div>
-    <p class="set-help">Export saves this board as a text file. Import adds notes from such a file (or a plain list, one idea per line).</p>
+  </div>
+
+  <div class="set-group">
+    <h3>Backup</h3>
+    <div class="button-row">
+      <button type="button" id="backup-save" class="plain-btn">Back up everything</button>
+      <button type="button" id="backup-restore" class="plain-btn">Restore…</button>
+      <button type="button" id="backup-folder" class="plain-btn" hidden>Automatic backups</button>
+    </div>
+    <p class="set-help">Boards, archive, scrapbook and pictures in one file. Restoring replaces what is here.</p>
+    <div id="damaged-row" hidden>
+      <p class="set-help bad">Some saved data could not be read. It was set aside, not deleted.</p>
+      <button type="button" id="damaged-save" class="plain-btn">Download the damaged data</button>
+    </div>
+  </div>
+
+  <div class="set-group">
+    <h3>Older ideas</h3>
+    <label class="check-row">
+      <input type="checkbox" id="set-review" checked>
+      <span>Once a week, bring back a few I have not stamped</span>
+    </label>
+    <button type="button" id="review-now" class="plain-btn">Look through them now</button>
+  </div>
+
+  <div class="set-group" id="tray-group" hidden>
+    <h3>Closing the window</h3>
+    <label class="check-row">
+      <input type="checkbox" id="set-tray">
+      <span>Keep running in the tray, for the shortcut and reminders</span>
+    </label>
   </div>
 
   <div class="set-group" id="shortcut-group" hidden>
     <h3>Quick note shortcut</h3>
-    <p class="set-help">Works from any program while Idea Board is running. It opens the paper you used last.</p>
+    <p class="set-help">Works from any program while Idea Board is running.</p>
     <div class="shortcut-row">
       <div id="shortcut-keys" aria-live="polite"></div>
       <button type="button" id="shortcut-change">Change</button>
@@ -192,7 +239,26 @@
     </div>
     <p id="shortcut-status" role="status"></p>
   </div>
+
+  <div class="set-group" id="install-group" hidden>
+    <h3>On this computer</h3>
+    <button type="button" id="install-btn" class="plain-btn">Install Idea Board</button>
+  </div>
+
+  <p class="set-help set-foot"><span id="app-version"></span> <a href="https://github.com/akbyk/ideaboard" target="_blank" rel="noopener noreferrer">Source on GitHub</a></p>
 </section>
+
+<aside id="search-panel" class="side-panel" aria-label="Search" aria-hidden="true">
+  <header>
+    <h2>Search</h2>
+    <button type="button" id="search-close" class="panel-close" aria-label="Close search">×</button>
+  </header>
+  <div class="panel-stats">
+    <input type="search" id="search-input" class="text-field" maxlength="80" autocomplete="off" spellcheck="false" aria-label="Search notes" placeholder="word or #tag">
+    <p id="search-status" class="panel-help" role="status"></p>
+  </div>
+  <div id="search-results"></div>
+</aside>
 
 <aside id="boards-panel" class="side-panel" aria-label="Corkboards" aria-hidden="true">
   <header>
@@ -200,20 +266,85 @@
     <button type="button" id="boards-close" class="panel-close" aria-label="Close corkboards">×</button>
   </header>
   <section class="panel-stats">
-    <div class="stat-row">
-      <span class="stat">Corkboards</span>
-      <span class="stat-ratio" id="boards-count">1 of 5</span>
-    </div>
-    <div class="ratio-bar"><span id="boards-fill"></span></div>
-    <p class="panel-help">Click a board to open it. Each board has its own notes, strings and archive.</p>
+    <p class="panel-help"><span id="boards-count"></span>. Each has its own notes, strings and archive.</p>
   </section>
   <div id="boards-list"></div>
 </aside>
 
+<div id="multi-bar" class="float-bar" role="toolbar" aria-label="Selected notes" hidden>
+  <span id="multi-count"></span>
+  <span id="multi-colors"></span>
+  <button type="button" data-act="dismissed">Dismiss</button>
+  <button type="button" data-act="followed">Follow up</button>
+  <button type="button" data-act="tag">Tag</button>
+  <button type="button" data-act="copy">Copy</button>
+  <button type="button" data-act="delete" class="danger">Delete</button>
+  <button type="button" data-act="clear" aria-label="Clear the selection">×</button>
+</div>
+
+<div id="menu" role="menu" hidden></div>
+
+<div id="ask-backdrop" class="modal-backdrop" hidden>
+  <form id="ask-dialog" class="dialog" role="dialog" aria-labelledby="ask-title">
+    <h2 id="ask-title"></h2>
+    <p id="ask-help" class="set-help"></p>
+    <input id="ask-input" class="text-field" autocomplete="off" aria-labelledby="ask-title">
+    <div id="ask-presets" class="button-row"></div>
+    <div class="button-row end">
+      <button type="button" id="ask-cancel" class="plain-btn">Cancel</button>
+      <button type="submit" id="ask-ok" class="plain-btn primary">Done</button>
+    </div>
+  </form>
+</div>
+
+<div id="back-backdrop" class="modal-backdrop" hidden>
+  <section id="back-dialog" class="dialog" role="dialog" aria-labelledby="back-title">
+    <h2 id="back-title">Back of the note</h2>
+    <p id="back-front" class="set-help"></p>
+    <textarea id="back-text" class="text-field" maxlength="4000" aria-label="More about this idea" placeholder="More about this idea…"></textarea>
+    <div id="back-links"></div>
+    <h3>Checklist</h3>
+    <ul id="back-checks"></ul>
+    <form id="back-add">
+      <input id="back-new" class="text-field" maxlength="120" autocomplete="off" aria-label="New checklist line" placeholder="Add a line and press Enter">
+      <button type="submit" class="plain-btn">Add</button>
+    </form>
+    <div class="button-row end">
+      <button type="button" id="back-done" class="plain-btn primary">Done</button>
+    </div>
+  </section>
+</div>
+
+<div id="review-backdrop" class="modal-backdrop" hidden>
+  <section id="review-dialog" class="dialog" role="dialog" aria-labelledby="review-title">
+    <h2 id="review-title">Still a good idea?</h2>
+    <p id="review-why" class="set-help"></p>
+    <div id="review-card"></div>
+    <div id="review-actions" class="button-row center"></div>
+    <div class="button-row end">
+      <span id="review-step" class="panel-help"></span>
+      <button type="button" id="review-close" class="plain-btn">Close</button>
+    </div>
+  </section>
+</div>
+
+<div id="restore-backdrop" class="modal-backdrop" hidden>
+  <section id="restore-dialog" class="dialog" role="dialog" aria-labelledby="restore-title">
+    <h2 id="restore-title">Restore this backup?</h2>
+    <p id="restore-info" class="set-help"></p>
+    <p class="set-help">Everything here now is replaced. A backup of it is downloaded first, in case you want it back.</p>
+    <div class="button-row end">
+      <button type="button" id="restore-cancel" class="plain-btn">Cancel</button>
+      <button type="button" id="restore-go" class="plain-btn primary">Replace everything</button>
+    </div>
+  </section>
+</div>
+<input type="file" id="backup-file" accept=".json,application/json" hidden>
+
 <div id="import-backdrop" class="modal-backdrop" hidden>
   <section id="import-dialog" role="dialog" aria-labelledby="import-title">
     <h2 id="import-title">Import notes</h2>
-    <p class="set-help">Paste the whole text of an exported file, or a list with one idea per line. The notes are added to this board.</p>
+    <p class="set-help">Paste an exported file, or a list with one idea per line.</p>
     <textarea id="import-text" spellcheck="false" aria-label="Text to import" placeholder="Paste here…"></textarea>
     <p id="import-status" role="status"></p>
     <div class="button-row end">

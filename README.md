@@ -1,6 +1,6 @@
 # Idea Board
 
-A corkboard for catching ideas. You write an idea on a sticky note, pin it, connect related notes with string, and stamp each one DISMISSED or FOLLOWED UP to send it to the archive.
+A corkboard for catching ideas. You write an idea on a sticky note, pin it, connect related notes with string, and stamp each one DISMISSED or FOLLOWED UP to send it to the archive. Ideas worth keeping can go in a scrapbook. It runs on a website (also offline) and as a Windows app.
 
 Built with Java 21 and Spring Boot 4.1. The frontend is plain HTML, CSS and JS, with no build step.
 
@@ -16,7 +16,7 @@ Then open http://localhost:8080.
 
 In IntelliJ: open the folder, wait for Maven to import, then run `IdeaBoardApplication`.
 
-Run the tests (they check the security headers and that write requests are refused):
+Run the tests (they check the security headers, the offline files and that write requests are refused):
 
 ```
 mvn test
@@ -24,32 +24,86 @@ mvn test
 
 ## How to use it
 
+**Notes**
+
 | Action | How |
 |---|---|
-| New idea | Click a paper stack, type, press Enter, then click to pin it |
+| New idea | Click a paper stack, type, press Enter, then click to pin it. Esc keeps the text for next time |
 | Sticky-note colour | Click a colour dot next to the sticky-note stack |
 | Draw on a note | While writing, click the pencil next to the paper. Ctrl+Z undoes a line |
-| Move a pinned note | Double-click it to unpin, drag it, drop it (it pins itself again) |
-| Edit | Double-click a loose (unpinned) note |
-| Delete | Drag a loose note onto the trash |
+| Add a picture | The picture stack on the tray, or paste or drop an image file on the board |
+| Move | Drag it |
+| Edit | Double-click it. On a picture this picks it up, so + and − can resize it |
+| Everything else | Right-click a note (hold it on a touch screen): colour, back of the note, tags, reminder, strings, stamps, copy, delete |
+| Details, links and a checklist | Write on the back, from that menu |
+| Reminder | Remind me, from that menu. The bell at the top right shows what is due |
+| Delete | Drag it onto the trash, or press Delete |
+| Select several | Shift+click notes, or Shift+drag a box around them. Then move, colour, stamp, tag, copy or delete them together |
+
+**Organising**
+
+| Action | How |
+|---|---|
 | Connect notes | Click a yarn spool, click note A, then click note B. Esc stops |
+| Label a string | Choose Strings in the note's menu |
 | Cut a string | Double-click the string |
+| Labelled area | Click "area" on the tray and drag a box. Drag its label to move it with the notes inside, drag the corner to resize it |
 | Review | Drag DISMISSED or FOLLOWED UP onto a note. It goes to the archive |
-| Keep stamped notes on the board | Settings, untick "Stamping a note sends it straight to the archive". Then drop stamped notes in the archive box on the tray |
-| Undo / redo | Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) |
-| Export / import notes | Settings, Export as text / Import (paste the file, or a list with one idea per line) |
-| Save the board as a picture | Download button, top right (high-resolution PNG) |
+| Keep stamped notes on the board | Settings, untick "Stamped notes go straight to the archive". Then drop stamped notes in the archive box on the tray |
 | Archive | Top-right button. Shows the dismissed : followed up count |
-| Pan / zoom | Drag the empty board / mouse wheel, pinch, or ctrl+scroll |
+| Search | Magnifying glass, or Ctrl+F. Looks through the board, the archive and every corkboard. `#tag` finds a tag |
+| Older ideas | Once a week the bell brings back a few ideas you have not stamped yet. Settings, Older ideas turns it off or lets you look any time |
+
+**Board**
+
+| Action | How |
+|---|---|
+| Undo / redo | Buttons at the top left, or Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) |
+| Pan / zoom | Drag the empty board / mouse wheel, pinch, or Ctrl+scroll |
+| Show all notes | Button next to the zoom, or F |
+| Save the board as a picture | Download button, top right (high-resolution PNG) |
+| Export / import notes | Settings, Export as text / Import (paste the file, or a list with one idea per line) |
+| Full backup | Settings, Back up everything / Restore |
+
+**Keyboard.** Tab moves through the notes and tools. On a note: arrow keys move it, Enter edits, B opens the back, T edits tags, M opens the menu, Delete removes it. Anywhere on the board: Ctrl+A selects all, + / − zoom, 0 goes back to 100%, F fits all notes, / or Ctrl+F searches. To connect notes, press Enter on a yarn spool and then on each note.
+
+## Scrapbook
+
+The book icon at the top right of the corkboard opens the scrapbook (`/scrapbook.html`), on the website and in the desktop app. It is a book of two-page spreads for keeping the ideas you caught:
+
+| Action | How |
+|---|---|
+| Open / close the book | Click the cover; the left arrow on pages 1–2 closes it. Rename it from the cover |
+| Turn pages | Arrow buttons, or the arrow keys / Page Up / Page Down. The + after the last pages adds two new ones (the arrow keys never add pages) |
+| Add things | From the tray: notes on any paper, washi tape, handwriting (Aa), stickers, photos (you can also paste or drop them), and notes copied from the corkboard ("from board" — followed-up ideas keep their stamp). Each one follows the mouse; click to stick it down |
+| Draw | The pen. Lines close together in the same ink become one drawing. The eraser takes away whole lines. Esc puts either down |
+| Change something | Click it. Drag to move, drag the round handle to turn and resize (Shift snaps the angle). The toolbar has edit, tape, colour, frame, front/back, copy and delete |
+| Keyboard | Delete, Ctrl+D copy, arrows nudge, [ ] turn, + / − size, Enter edits, Ctrl+Z / Ctrl+Y undo and redo (it turns to the page that changed) |
+| See all pages | "All pages" under the book. Click one to go there |
+| Save a spread as a picture | Download button, top right |
+| Save the whole book as a PDF | The page button next to it |
+
+The scrapbook is saved in the browser / app like the board (photos in IndexedDB). On phones it shows one page at a time. The page, cover and desk textures are generated for this project; the stickers are drawn in SVG for it.
 
 ## Where data lives
 
-Each visitor's board is saved in **their own browser** (localStorage). Nothing is stored on the server, so:
+Each visitor's boards and scrapbook are saved in **their own browser** (localStorage, with pictures in IndexedDB). Nothing is stored on the server, so:
 
 - different browsers and devices see different boards
-- clearing browser data wipes that browser's board
+- clearing browser data wipes that browser's board, so save a backup now and then
 - there are no accounts, no database and no user data on your server to leak
-- to move a board, use Settings, Export as text, then Import on the other side
+
+**Moving or backing up.** Settings, Back up everything makes one file with every corkboard, the archive, the scrapbook and all pictures. Restore it on the other side; it replaces what is there. The text export only covers the current board, and importing it adds to what is there.
+
+**Two tabs.** If the board is open in two tabs, changes from both are merged. If the same note was changed in both, the tab that saves last wins.
+
+**Damaged data.** If saved data can't be read, it is set aside instead of overwritten, and no pictures are deleted. Settings then shows a button to download it.
+
+## Offline and installing the website
+
+After the first visit the website also works without a connection (`static/sw.js`), and it can be installed as an app from Chrome or Edge: Settings, Install Idea Board, or the install button in the address bar (`static/manifest.json`). The site also asks the browser not to clear its data when the disk fills up. When there is a connection, pages, styles and scripts always come from the network, so a new deploy shows up right away. This needs HTTPS or localhost.
+
+If you add a file the pages need, add it to `FILES` in `sw.js`. If you replace an image or font under the same name, raise the number in `CACHE` there too, or returning visitors keep the old one.
 
 ## Security
 
@@ -86,10 +140,14 @@ The window is borderless: the app draws its own top bar, with the usual minimise
 
 **Desktop-only extras:**
 
-- **Corkboards** (the button left of the archive counter): up to 5 boards, each with its own notes, strings and archive. Rename, delete or add boards there. The current board's name is in the title bar.
-- **Pictures**: the + in the title bar opens a file picker. Drag across the picture to tear pieces off (Undo tear / Start over if you change your mind), then "Put it on the board". Before you pin it, + and − make it bigger or smaller. Double-click a pinned picture to unpin it, double-click again to pick it up and resize it. Pictures are stored on this computer (inside the app's data), so they are included in a text export but not on the website.
+- **Corkboards** (top right): up to 5 boards, each with its own notes, strings and archive. Rename, delete or add boards there. The current board's name is in the title bar.
+- **Tearing pictures**: the + in the title bar opens a file picker. Drag across the picture to tear pieces off (Undo tear / Start over if you change your mind), then "Put it on the board". Before you pin it, + and − make it bigger or smaller.
+- **System tray**: closing the window keeps the app running in the tray, so the hotkey and reminders still work. Right-click the tray icon to quit. Turn this off in Settings, Closing the window.
+- **Window**: opens where you left it, at the same size.
+- **Reminders** show as Windows notifications while the app is running.
+- **Automatic backups**: once a day the app saves a full backup and keeps the last 7. Settings, Automatic backups opens the folder; use Restore to load one.
 
-**Quick note hotkey.** Press `Alt+Shift+N` from any program and Idea Board comes to the front with the editor open on the paper you used last (sticky note colour, white, notebook page or grid strip). It only works while the app is running. Change it in Settings (gear icon): click Change, press the new keys, done. A shortcut must include Ctrl, Alt or the Windows key, and it is refused if another program already uses it.
+**Quick note hotkey.** Press `Alt+Shift+N` from any program and Idea Board comes to the front with the editor open on the paper you used last (sticky note colour, white, notebook page or grid strip). Anything half-written in the scrapbook is kept. It only works while the app is running (the tray counts). Change it in Settings: click Change, press the new keys, done. A shortcut must include Ctrl, Alt or the Windows key, and it is refused if another program already uses it.
 
 Build the installer:
 
@@ -98,15 +156,14 @@ cd desktop
 npm run dist
 ```
 
-The installer is created at `desktop/dist/IdeaBoard-Setup-0.1.0.exe`. Double-click it to install. It adds a desktop shortcut and a Start menu entry.
+The installer is created at `desktop/dist/IdeaBoard-Setup-0.2.0.exe`. Raise `version` in `desktop/package.json` for each release, so Windows treats it as an update. Double-click it to install. It adds a desktop shortcut and a Start menu entry.
 
 Good to know:
 
 - The board is saved in the app's own storage (`%APPDATA%\Idea Board`), so it is separate from the board on the website. Uninstalling keeps it.
 - The first build on Windows can fail with "Cannot create symbolic link: A required privilege is not held by the client". Turn on Developer Mode (Settings, then For developers), or run the terminal as administrator, and build again.
 - The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time. Click More info, then Run anyway. Removing the warning needs a paid code-signing certificate.
-- Same safety rules as the website: the page cannot reach Node or your files, the same Content-Security-Policy is applied, it can't open other sites, and it requests no permissions.
-- Closing the window quits the app, and the hotkey stops working with it.
+- Same safety rules as the website: the page cannot reach Node or your files, the same Content-Security-Policy is applied, it can't navigate to other sites, and the page is granted no permissions. Web links (http and https only) open in your normal browser. The page can only ask the app for a few fixed things, listed in `desktop/preload.js`.
 - Only one copy runs at a time, because two copies would fight over the same saved board.
 
 ## Deploying to Cloudflare (recommended)
@@ -147,7 +204,7 @@ The web-sized images and the font are in `src/main/resources/static/assets/`. Th
 
 ## Settings, fonts and credits
 
-The gear icon (top right, next to the GitHub icon) opens Settings. You can switch the note font between Handwriting (default), OpenDyslexic and Regular. The choice is saved in the browser or app and applies to notes, the editor and the archive.
+The gear icon (top right) opens Settings. You can switch the note font between Handwriting (default), OpenDyslexic and Regular. The choice is saved in the browser or app and applies to notes, the editor and the archive.
 
 The sticky-note colours are recoloured copies of the yellow note, and the archive box is a recoloured file-drawer icon.
 

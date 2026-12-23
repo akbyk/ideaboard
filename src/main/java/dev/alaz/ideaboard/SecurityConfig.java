@@ -43,8 +43,8 @@ public class SecurityConfig {
             "accelerometer=()", "interest-cohort=()", "browsing-topics=()");
 
     private static final String[] PUBLIC_PATHS = {
-            "/", "/index.html", "/css/**", "/js/**", "/assets/**",
-            "/favicon.svg", "/robots.txt", "/error", "/error/**"
+            "/", "/index.html", "/scrapbook.html", "/css/**", "/js/**", "/assets/**",
+            "/favicon.svg", "/robots.txt", "/sw.js", "/manifest.json", "/error", "/error/**"
     };
 
     @Bean

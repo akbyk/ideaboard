@@ -49,6 +49,21 @@ class SecurityHeadersTest {
         assertEquals(200, send("GET", "/js/app.js").statusCode());
         assertEquals(200, send("GET", "/css/style.css").statusCode());
         assertEquals(200, send("GET", "/assets/pin.webp").statusCode());
+        assertEquals(200, send("GET", "/scrapbook.html").statusCode());
+        assertEquals(200, send("GET", "/js/scrapbook.js").statusCode());
+        assertEquals(200, send("GET", "/js/shared.js").statusCode());
+    }
+
+    @Test
+    void offlineFilesAreServedAndRevalidated() throws Exception {
+        var sw = send("GET", "/sw.js");
+        assertEquals(200, sw.statusCode());
+        assertTrue(sw.headers().firstValue("Content-Type").orElse("").contains("javascript"));
+        assertTrue(sw.headers().firstValue("Cache-Control").orElse("").contains("no-cache"));
+        var manifest = send("GET", "/manifest.json");
+        assertEquals(200, manifest.statusCode());
+        String type = manifest.headers().firstValue("Content-Type").orElse("none");
+        assertTrue(type.contains("json"), "manifest is sent as " + type);
     }
 
     @Test

@@ -1,7 +1,7 @@
 {
   "name": "ideaboard-desktop",
   "productName": "Idea Board",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A corkboard for catching ideas",
   "author": "Alaz",
   "license": "UNLICENSED",
@@ -40,10 +40,26 @@
           "!_headers",
           "!.assetsignore",
           "!404.html",
-          "!robots.txt"
+          "!robots.txt",
+          "!sw.js",
+          "!manifest.json",
+          "!assets/icon-512.png",
+          "!assets/icon-maskable.png",
+          "!assets/screen-*"
         ]
       }
     ],
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
     "win": {
       "icon": "build/icon.ico",
       "target": [
