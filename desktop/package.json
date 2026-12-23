@@ -1,7 +1,7 @@
 {
   "name": "ideaboard-desktop",
   "productName": "Idea Board",
-  "version": "0.3.0-beta.1",
+  "version": "0.3.0-beta.2",
   "description": "A corkboard for catching ideas",
   "author": "Alaz",
   "license": "MIT",
@@ -9,8 +9,10 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test --test-concurrency=2 \"test/*.test.js\"",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac dmg --publish never"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -27,6 +29,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "updates.js",
       "package.json",
       "build/icon.png"
     ],
@@ -79,7 +82,24 @@
         }
       ]
     },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "IdeaBoard-${version}-mac-${arch}.${ext}"
+    },
     "nsis": {
+      "include": "build/installer.nsh",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,

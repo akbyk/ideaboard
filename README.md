@@ -51,6 +51,7 @@ mvn test
 | Review | Drag DISMISSED or FOLLOWED UP onto a note. It goes to the archive |
 | Keep stamped notes on the board | Settings, untick "Stamped notes go straight to the archive". Then drop stamped notes in the archive box on the tray |
 | Archive | Top-right button. Shows the dismissed : followed up count |
+| Help | The ? button, or the ? key. "Show me around" there repeats the tour from the first visit |
 | Search | Magnifying glass, or Ctrl+F. Looks through the board, the archive and every corkboard. `#tag` finds a tag |
 | Older ideas | Once a week the bell brings back a few ideas you have not stamped yet. Settings, Older ideas turns it off or lets you look any time |
 
@@ -145,6 +146,8 @@ The window is borderless: the app draws its own top bar, with the usual minimise
 - **System tray**: closing the window keeps the app running in the tray, so the hotkey and reminders still work. Right-click the tray icon to quit. Turn this off in Settings, Closing the window.
 - **Window**: opens where you left it, at the same size.
 - **Reminders** show as Windows notifications while the app is running.
+- **Start with Windows**: Settings, Starting. It opens quietly in the tray. Windows keeps this setting, so Task Manager's Startup page shows it too.
+- **New versions**: at most twice a day the app asks GitHub for the list of releases and shows a link in the title bar when there is a newer one. Nothing about you or your board is sent and nothing is downloaded by itself. Settings, New versions turns it off. Betas are only offered to people already on a beta.
 - **Automatic backups**: once a day the app saves a full backup and keeps the last 7. Settings, Automatic backups opens the folder; use Restore to load one.
 
 **Quick note hotkey.** Press `Alt+Shift+N` from any program and Idea Board comes to the front with the editor open on the paper you used last (sticky note colour, white, notebook page or grid strip). Anything half-written in the scrapbook is kept. It only works while the app is running (the tray counts). Change it in Settings: click Change, press the new keys, done. A shortcut must include Ctrl, Alt or the Windows key, and it is refused if another program already uses it.
@@ -156,7 +159,22 @@ cd desktop
 npm run dist
 ```
 
-The installer is created at `desktop/dist/IdeaBoard-Setup-0.3.0-beta.1.exe`. Raise `version` in `desktop/package.json` for each release, so Windows treats it as an update. Double-click it to install. It adds a desktop shortcut and a Start menu entry.
+The installer is created at `desktop/dist/IdeaBoard-Setup-0.3.0-beta.2.exe`. Raise `version` in `desktop/package.json` for each release, so Windows treats it as an update. Double-click it to install. It adds a desktop shortcut and a Start menu entry.
+
+### Tests
+
+```
+cd desktop
+npm test
+```
+
+This starts the real app, hidden and with empty temporary profiles, and checks saving, backing up, restoring, damaged data and full storage. It takes about a minute and never touches your own board.
+
+### Mac
+
+A Mac app can only be built on a Mac. GitHub does it: on the repository page open Actions, "Mac app", Run workflow. When it is done, the two .dmg files (arm64 for Apple silicon, x64 for Intel) are at the bottom of that run. On a Mac of your own, `npm run dist:mac` does the same.
+
+The app is not notarized by Apple (that needs a paid developer account), so macOS blocks it the first time. Open it once, then System Settings, Privacy & Security, Open Anyway. "Start with Windows" has no Mac version yet.
 
 Good to know:
 

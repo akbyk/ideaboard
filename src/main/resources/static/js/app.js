@@ -114,7 +114,10 @@
   const DESKTOP = window.ideaboardDesktop || null;
   if (DESKTOP) {
     document.documentElement.classList.add('desktop');
-    if (DESKTOP.platform === 'darwin') document.documentElement.classList.add('mac');
+    if (DESKTOP.platform === 'darwin') {
+      document.documentElement.classList.add('mac');
+      $('#tray-word').textContent = 'menu bar';
+    }
   }
 
   // ------------------------------------------------------------------ state
@@ -553,8 +556,9 @@
       id: uid(), text, paper, x: cx + dx, y: cy + dy, rot, pinned: true,
       status: 'active', createdAt: Date.now(), archivedAt: null,
     });
-    const a = mk('Pull a paper from the tray to catch an idea', 'yellow', -330, -170, -3);
-    const b = mk('Drag a note to move it, double-click to edit it', 'white', 60, -230, 2.5);
+    // side by side, so the string hangs between them and not across the text
+    const a = mk('Click a paper below to catch an idea', 'yellow', -250, -190, -3);
+    const b = mk('Drag to move, double-click to edit', 'white', 30, -190, 2.5);
     const c = mk('Right-click or hold a note for tags, reminders and more', 'yellow', -60, 90, 1.5);
     state.notes.push(a, b, c);
     state.strings.push(
@@ -661,6 +665,14 @@
         $('#tray-group').hidden = false;
         $('#set-tray').checked = s.closeToTray;
       }
+      if (typeof s.openAtLogin === 'boolean') {
+        $('#login-group').hidden = false;
+        $('#set-login').checked = s.openAtLogin;
+      }
+      if (typeof s.updateCheck === 'boolean') {
+        $('#update-group').hidden = false;
+        $('#set-updates').checked = s.updateCheck;
+      }
       if (!s.active) shortcutMessage('Another program is using this shortcut right now. Pick a different one.', true);
     } catch { /* ignore */ }
   }
@@ -727,12 +739,48 @@
     }
   }
 
+  // ------------------------------------------------------------ new versions
+  const updateLink = $('#tb-update');
+
+  /** force: the person asked, so look right away and always say what came out. */
+  async function checkUpdates(force = false) {
+    if (!DESKTOP || !DESKTOP.checkUpdates) return;
+    const status = $('#update-status');
+    if (force) status.textContent = 'Looking…';
+    let res = null;
+    try { res = await DESKTOP.checkUpdates(force); } catch { /* same as offline */ }
+    if (res && res.ok) {
+      updateLink.hidden = !res.version;
+      if (res.version) {
+        updateLink.href = res.url;
+        updateLink.textContent = `Version ${res.version} is out`;
+        updateLink.title = 'Open the download page';
+      }
+    }
+    if (!force) return;
+    if (!res || !res.ok) status.textContent = 'Could not reach GitHub. Try again later.';
+    else status.textContent = res.version ? `Version ${res.version} is out. The link is in the title bar.` : 'You have the newest version.';
+  }
+  $('#update-now').addEventListener('click', () => checkUpdates(true));
+  $('#set-updates').addEventListener('change', async (e) => {
+    try { e.target.checked = await DESKTOP.setUpdateCheck(e.target.checked); } catch { return; }
+    if (e.target.checked) checkUpdates(); else updateLink.hidden = true;
+  });
+  $('#set-login').addEventListener('change', async (e) => {
+    const wanted = e.target.checked;
+    let on = !wanted;
+    try { on = await DESKTOP.setOpenAtLogin(wanted) === true; } catch { /* stays as it was */ }
+    e.target.checked = on;
+    if (on !== wanted) hint('Windows did not allow that change.', 3000);
+  });
+
   // Only one side panel or popup is open at a time.
   function closePanels(except) {
     if (except !== 'settings') closeSettings();
     if (except !== 'archive') closeArchive();
     if (except !== 'boards') closeBoards();
     if (except !== 'search') closeSearch();
+    if (except !== 'help') closeHelp();
     closeMenu();
   }
 
@@ -3497,7 +3545,7 @@
   const modals = new Map();
   let focusBefore = null;
   const openModal = () => [...modals.keys()].find((m) => !m.hidden) || null;
-  const behind = ['#viewport', '#tray', '#top-left', '#top-right', '#archive-panel', '#boards-panel', '#search-panel'];
+  const behind = ['#viewport', '#tray', '#top-left', '#top-right', '#archive-panel', '#boards-panel', '#search-panel', '#help-panel'];
 
   function showModal(el, focusEl) {
     focusBefore = document.activeElement;
@@ -4321,6 +4369,90 @@
     if (item) { item.classList.add('found'); item.scrollIntoView({ block: 'center' }); }
   }
 
+  // ------------------------------------------------------------------- help
+  const helpPanel = $('#help-panel');
+  const helpBtn = $('#help-btn');
+  if (/^Mac|iPhone|iPad/.test(navigator.platform)) {
+    helpPanel.querySelectorAll('kbd').forEach((el) => { if (el.textContent === 'Ctrl') el.textContent = '⌘'; });
+  }
+
+  function openHelp() {
+    exitStringMode();
+    closePanels('help');
+    helpPanel.classList.add('open');
+    helpPanel.setAttribute('aria-hidden', 'false');
+    helpBtn.setAttribute('aria-expanded', 'true');
+  }
+  function closeHelp() {
+    helpPanel.classList.remove('open');
+    helpPanel.setAttribute('aria-hidden', 'true');
+    helpBtn.setAttribute('aria-expanded', 'false');
+  }
+  const toggleHelp = () => { if (helpPanel.classList.contains('open')) closeHelp(); else openHelp(); };
+  helpBtn.addEventListener('click', () => { if (!busy()) toggleHelp(); });
+  $('#help-close').addEventListener('click', closeHelp);
+
+  // ------------------------------------------------------------------- tour
+  // Shown once, on a brand new board. It only points at things, so skipping it loses nothing.
+  const TOUR = [
+    { title: 'Welcome', text: 'This is a board for catching ideas before they get away. Here is how it works, in five steps.' },
+    { at: ['#postit-stack', '.stack.paper-white', '.wide-stacks'], title: 'Catch an idea', text: 'Click a paper, type your idea and press Enter. Then click the board to pin it.' },
+    { at: ['.spools'], title: 'Connect ideas', text: 'Click a yarn, then two notes, to tie them together.' },
+    { at: ['.stamp[data-stamp="dismissed"]', '.stamp[data-stamp="followed"]'], title: 'Decide later', text: 'Drag a stamp onto a note when you know what to do with it. It moves to the archive.' },
+    { at: ['#notes .note'], title: 'There is more on a note', text: 'Right-click a note, or hold it on a touch screen, for colours, tags, reminders and its back.' },
+    { at: ['#help-btn'], title: 'That is all', text: 'Everything else is explained here, and you can see this tour again.' },
+  ];
+  const tourEl = $('#tour');
+  const tourSpot = $('#tour-spot');
+  const tourCard = $('#tour-card');
+  let tourAt = 0;
+
+  function placeTour() {
+    if (tourEl.hidden) return;
+    const rects = (TOUR[tourAt].at || []).map((q) => document.querySelector(q)).filter(Boolean)
+      .map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight);
+    const w = tourCard.offsetWidth, h = tourCard.offsetHeight, gap = 16;
+    let x = (innerWidth - w) / 2, y = (innerHeight - h) / 2;
+    tourSpot.classList.toggle('nothing', !rects.length);
+    if (rects.length) {
+      const l = Math.min(...rects.map((r) => r.left)) - 8, t = Math.min(...rects.map((r) => r.top)) - 8;
+      const r = Math.max(...rects.map((o) => o.right)) + 8, b = Math.max(...rects.map((o) => o.bottom)) + 8;
+      Object.assign(tourSpot.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: b - t + 'px' });
+      x = (l + r - w) / 2;
+      y = b + gap + h < innerHeight ? b + gap : t - gap - h;
+    }
+    const inside = (v, size, full) => Math.max(12, Math.min(v, full - size - 12));
+    tourCard.style.left = inside(x, w, innerWidth) + 'px';
+    tourCard.style.top = inside(y, h, innerHeight) + 'px';
+  }
+
+  function showTourStep(i) {
+    tourAt = i;
+    const last = i === TOUR.length - 1;
+    $('#tour-title').textContent = TOUR[i].title;
+    $('#tour-text').textContent = TOUR[i].text;
+    $('#tour-step').textContent = i ? `${i} of ${TOUR.length - 1}` : '';
+    $('#tour-back').hidden = i === 0;
+    $('#tour-skip').hidden = last;
+    $('#tour-next').textContent = last ? 'Done' : i ? 'Next' : 'Show me';
+    placeTour();
+    $('#tour-next').focus();
+  }
+  function startTour() {
+    if (busy()) return;
+    closePanels();
+    showModal(tourEl);
+    showTourStep(0);
+  }
+  const closeTour = () => hideModal(tourEl);
+  modals.set(tourEl, closeTour);            // not addModal: a click beside the card should not end it
+  $('#tour-skip').addEventListener('click', closeTour);
+  $('#tour-back').addEventListener('click', () => showTourStep(tourAt - 1));
+  $('#tour-next').addEventListener('click', () => { if (tourAt < TOUR.length - 1) showTourStep(tourAt + 1); else closeTour(); });
+  $('#tour-again').addEventListener('click', startTour);
+  addEventListener('resize', placeTour);
+  document.fonts.addEventListener('loadingdone', placeTour);
+
   // ----------------------------------------------------------- full backups
   const backupFile = $('#backup-file');
   const restoreBackdrop = $('#restore-backdrop');
@@ -4418,6 +4550,7 @@
       if (areaMode) { setAreaMode(false); return; }
       if (picked.size) { clearPicked(); return; }
       if (searchPanel.classList.contains('open')) { closeSearch(); return; }
+      if (helpPanel.classList.contains('open')) { closeHelp(); return; }
       if (!settingsPanel.hidden) { closeSettings(); return; }
       if (archivePanel.classList.contains('open')) { closeArchive(); return; }
       if (boardsPanel.classList.contains('open')) { closeBoards(); return; }
@@ -4438,6 +4571,7 @@
     else if (e.key === '0') { const [cx, cy] = zoomCenter(); zoomAt(cx, cy, 1 / state.view.s); }
     else if (key === 'f' && !busy()) fitAll();
     else if (key === '/' && !busy()) { e.preventDefault(); openSearch(); }
+    else if (key === '?' && !busy()) { e.preventDefault(); toggleHelp(); }
   });
 
   // stamps are keyboard-focusable; Enter stamps the selected notes
@@ -4503,6 +4637,10 @@
     if (new URLSearchParams(location.search).get('quick') === '1') {
       history.replaceState(null, '', '/');
       quickNote();
+    } else if (!hadData) startTour();
+    if (DESKTOP) {
+      setTimeout(checkUpdates, 3000);
+      setInterval(checkUpdates, 3_600_000);          // the app itself asks GitHub at most twice a day
     }
   }
 

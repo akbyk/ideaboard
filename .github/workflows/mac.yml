@@ -1,0 +1,37 @@
+name: Mac app
+
+# Started by hand: Actions, Mac app, Run workflow. The .dmg files end up under the finished run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run dist:mac
+      - name: Check the apps
+        run: |
+          for app in dist/mac*/*.app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+            lipo -archs "$app/Contents/MacOS/Idea Board"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: idea-board-mac
+          path: desktop/dist/*.dmg
+          if-no-files-found: error

@@ -12,10 +12,13 @@
  * so it is separate from the board on the website.
  */
 
-const { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, ipcMain, nativeImage, protocol, screen, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, globalShortcut, ipcMain, nativeImage, net, protocol, screen, session, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
+const { pickUpdate } = require('./updates');
+
+const IS_MAC = process.platform === 'darwin';
 
 const SCHEME = 'app';
 const HOST = 'ideaboard';
@@ -186,7 +189,8 @@ function updateTray() {
     return;
   }
   if (tray) return;
-  const icon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 32, height: 32 });
+  const size = IS_MAC ? 18 : 32;                 // the Mac menu bar shows it at its real size
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: size, height: size });
   tray = new Tray(icon);
   tray.setToolTip('Idea Board');
   tray.setContextMenu(Menu.buildFromTemplate([
@@ -195,7 +199,46 @@ function updateTray() {
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
-  tray.on('click', showWindow);
+  if (!IS_MAC) tray.on('click', showWindow);      // on a Mac a click opens the menu
+}
+
+// ------------------------------------------------------------- new versions
+
+const RELEASES_API = 'https://api.github.com/repos/akbyk/ideaboard/releases?per_page=20';
+const RELEASES_PAGE = 'https://github.com/akbyk/ideaboard/releases/tag/';
+const CHECK_EVERY = 12 * 60 * 60 * 1000;
+
+const checksUpdates = () => readSettings().updateCheck !== false;
+let lastCheck = null;              // { at, result }
+
+/** Asks GitHub for the list of releases; nothing about the user or the board is sent. Nothing is downloaded. */
+async function checkUpdates(force) {
+  if (!force && !checksUpdates()) return null;
+  if (!force && lastCheck && Date.now() - lastCheck.at < CHECK_EVERY) return lastCheck.result;
+  let result;
+  try {
+    const res = await net.fetch(RELEASES_API, {
+      headers: { Accept: 'application/vnd.github+json' },
+      credentials: 'omit',
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const found = pickUpdate(await res.json(), app.getVersion());
+    result = { ok: true, version: found && found.version, url: found && RELEASES_PAGE + encodeURIComponent(found.tag) };
+    lastCheck = { at: Date.now(), result };
+  } catch { result = { ok: false }; }          // offline: asked again in an hour
+  return result;
+}
+
+// ------------------------------------------------------- start with Windows
+
+// Windows itself keeps this setting, so it also follows what is chosen in Task Manager.
+const HIDDEN_ARG = '--hidden';
+const canOpenAtLogin = () => process.platform === 'win32' && app.isPackaged;
+
+function opensAtLogin() {
+  if (!canOpenAtLogin()) return null;
+  return app.getLoginItemSettings({ args: [HIDDEN_ARG] }).executableWillLaunchAtLogin;
 }
 
 // ------------------------------------------------------------- global shortcut
@@ -251,7 +294,7 @@ function isOurPage(event) {
 function registerIpc() {
   ipcMain.handle('ib:get-settings', (event) => {
     if (!isOurPage(event)) return null;
-    return { shortcut, active: shortcutActive, closeToTray: keepsRunning(), version: app.getVersion() };
+    return { shortcut, active: shortcutActive, closeToTray: keepsRunning(), version: app.getVersion(), updateCheck: checksUpdates(), openAtLogin: opensAtLogin() };
   });
   ipcMain.handle('ib:set-shortcut', (event, accelerator) => {
     if (!isOurPage(event)) return null;
@@ -266,6 +309,17 @@ function registerIpc() {
     writeSettings({ ...readSettings(), closeToTray: on === true });
     updateTray();
     return keepsRunning();
+  });
+  ipcMain.handle('ib:check-updates', (event, force) => (isOurPage(event) ? checkUpdates(force === true) : null));
+  ipcMain.handle('ib:set-update-check', (event, on) => {
+    if (!isOurPage(event)) return null;
+    writeSettings({ ...readSettings(), updateCheck: on === true });
+    return checksUpdates();
+  });
+  ipcMain.handle('ib:set-open-at-login', (event, on) => {
+    if (!isOurPage(event) || !canOpenAtLogin()) return null;
+    app.setLoginItemSettings({ openAtLogin: on === true, args: [HIDDEN_ARG] });
+    return opensAtLogin();
   });
   ipcMain.handle('ib:notify', (event, title, body) => {
     if (isOurPage(event)) notify(title, body);
@@ -301,14 +355,14 @@ function lastWindow() {
 
 /** Windows opens a window a few pixels off from what was asked, so saving the plain size would
     make it grow at every start. Save what was asked for, plus what the user changed since. */
-function rememberWindow(win, asked, opened) {
+function rememberWindow(win, asked, opened, maximized) {
   const now = win.getNormalBounds();
   const bounds = {};
   for (const k of ['x', 'y', 'width', 'height']) bounds[k] = (asked[k] ?? opened[k]) + now[k] - opened[k];
-  writeSettings({ ...readSettings(), window: { ...bounds, maximized: win.isMaximized() } });
+  writeSettings({ ...readSettings(), window: { ...bounds, maximized } });
 }
 
-function createWindow() {
+function createWindow(hidden = false) {
   const asked = lastWindow();
   const win = new BrowserWindow({
     ...asked,
@@ -336,8 +390,14 @@ function createWindow() {
   });
 
   const opened = win.getNormalBounds();
-  if (readSettings().window?.maximized) win.maximize();
-  win.once('ready-to-show', () => win.show());
+  // Maximising also shows the window, so when starting hidden it has to wait until it is opened.
+  let maximizeLater = readSettings().window?.maximized === true;
+  const maximizeNow = () => { if (maximizeLater) { maximizeLater = false; win.maximize(); } };
+  if (hidden) win.once('show', maximizeNow);
+  else {
+    maximizeNow();
+    win.once('ready-to-show', () => win.show());
+  }
 
   // The board does its own zooming; stop the browser-level pinch zoom from fighting it.
   // It has to be set again for every page, and only works once there is one.
@@ -369,13 +429,17 @@ function createWindow() {
   mainWindow = win;
   // Closing the window keeps the app in the system tray, so the shortcut and reminders still work.
   win.on('close', (event) => {
-    rememberWindow(win, asked, opened);
+    rememberWindow(win, asked, opened, maximizeLater || win.isMaximized());
     if (quitting || !tray) return;
     event.preventDefault();
-    if (win.isFullScreen()) win.setFullScreen(false);
-    win.hide();
+    if (win.isFullScreen()) {
+      // a Mac leaves a black screen behind when a full screen window is hidden too early
+      if (IS_MAC) win.once('leave-full-screen', () => win.hide());
+      win.setFullScreen(false);
+    }
+    if (!IS_MAC || !win.isFullScreen()) win.hide();
     if (!toldAboutTray && !readSettings().trayExplained) {
-      notify('Idea Board is still running', 'Find it in the system tray. You can turn this off in Settings.');
+      notify('Idea Board is still running', `Find it in the ${IS_MAC ? 'menu bar' : 'system tray'}. You can turn this off in Settings.`);
       writeSettings({ ...readSettings(), trayExplained: true });
     }
     toldAboutTray = true;
@@ -390,8 +454,8 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    showWindow();
+  app.on('second-instance', (_event, argv) => {
+    if (!argv.includes(HIDDEN_ARG)) showWindow();
   });
 
   app.on('before-quit', () => { quitting = true; });
@@ -421,7 +485,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     startShortcut();
     updateTray();
-    createWindow();
+    createWindow(process.argv.includes(HIDDEN_ARG) && tray !== null);   // hidden only when the tray can bring it back
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow(); else showWindow();
     });
