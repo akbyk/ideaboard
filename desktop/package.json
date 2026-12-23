@@ -1,10 +1,10 @@
 {
   "name": "ideaboard-desktop",
   "productName": "Idea Board",
-  "version": "0.2.0",
+  "version": "0.3.0-beta.1",
   "description": "A corkboard for catching ideas",
   "author": "Alaz",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -13,13 +13,13 @@
     "dist": "electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "^45.7.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "dev.alaz.ideaboard",
     "productName": "Idea Board",
-    "copyright": "Copyright \u00a9 2026 Alaz",
+    "copyright": "Copyright © 2026 akbyk",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -31,6 +31,14 @@
       "build/icon.png"
     ],
     "extraResources": [
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "../Image Sources.txt",
+        "to": "Image Sources.txt"
+      },
       {
         "from": "../src/main/resources/static",
         "to": "static",

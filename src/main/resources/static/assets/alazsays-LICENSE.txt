@@ -1,0 +1,6 @@
+AlazSays font (alazsays.woff2)
+Copyright (c) 2026 akbyk. All rights reserved.
+
+This font was made for Idea Board. It is not covered by the MIT License that
+applies to the Idea Board code. It may be shared unchanged as part of
+Idea Board. Any other use needs permission from the author.

@@ -156,7 +156,7 @@ cd desktop
 npm run dist
 ```
 
-The installer is created at `desktop/dist/IdeaBoard-Setup-0.2.0.exe`. Raise `version` in `desktop/package.json` for each release, so Windows treats it as an update. Double-click it to install. It adds a desktop shortcut and a Start menu entry.
+The installer is created at `desktop/dist/IdeaBoard-Setup-0.3.0-beta.1.exe`. Raise `version` in `desktop/package.json` for each release, so Windows treats it as an update. Double-click it to install. It adds a desktop shortcut and a Start menu entry.
 
 Good to know:
 
@@ -207,3 +207,11 @@ The web-sized images and the font are in `src/main/resources/static/assets/`. Th
 The gear icon (top right) opens Settings. You can switch the note font between Handwriting (default), OpenDyslexic and Regular. The choice is saved in the browser or app and applies to notes, the editor and the archive.
 
 OpenDyslexic is included under the SIL Open Font License; the license text is in `static/assets/OpenDyslexic-LICENSE.txt`.
+
+## License
+
+The code is under the MIT License, see `LICENSE`. These parts are not:
+
+- **AlazSays**, the handwriting font, was made by akbyk for this project. All rights reserved; see `static/assets/alazsays-LICENSE.txt`.
+- **OpenDyslexic** is under the SIL Open Font License.
+- **The cork photo** is under the Unsplash License, and **the stamp photo** is CC0. `Image Sources.txt` has the links.
