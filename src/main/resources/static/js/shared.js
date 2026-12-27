@@ -49,6 +49,30 @@ window.IB = (() => {
     return out;
   }
 
+  // ------------------------------------------------------------ undo steps
+  /**
+   * Remembers lists of { id } for undo as pieces of JSON. A piece that did not change is
+   * shared with the step before, so eighty steps cost little more than one.
+   */
+  function historyList() {
+    let known = new Map();             // id -> its latest JSON
+    let latest = [];
+    return (list) => {
+      const next = new Map();
+      const out = list.map((x) => {
+        const s = JSON.stringify(x), k = known.get(x.id);
+        const keep = k === s ? k : s;
+        next.set(x.id, keep);
+        return keep;
+      });
+      known = next;
+      if (!samePieces(out, latest)) latest = out;
+      return latest;
+    };
+  }
+  const samePieces = (a, b) => a === b || (a.length === b.length && a.every((s, i) => s === b[i]));
+  const readPieces = (pieces) => JSON.parse(`[${pieces.join()}]`);
+
   // ---------------------------------------------------------- damaged data
   function allKeys() {
     try { return Object.keys(localStorage); } catch { return []; }
@@ -225,15 +249,26 @@ window.IB = (() => {
     const out = [];
     for (const k of allKeys()) {
       if (!BOARD_KEY_RE.test(k)) continue;
-      let d = null;
-      try { d = JSON.parse(localStorage.getItem(k)); } catch { continue; }
-      for (const n of d && Array.isArray(d.notes) ? d.notes : []) {
-        if (n && n.status === 'active' && typeof n.remindAt === 'number' && n.remindAt <= now) {
-          out.push({ boardId: k === 'ideaboard.v1' ? 'main' : k.slice('ideaboard.board.'.length), note: n });
-        }
+      for (const n of notesWithReminder(k)) {
+        if (n.remindAt <= now) out.push({ boardId: k === 'ideaboard.v1' ? 'main' : k.slice('ideaboard.board.'.length), note: n });
       }
     }
     return out;
+  }
+
+  // This is asked after every save, so a board is only read again when it changed.
+  const reminders = new Map();         // storage key -> { raw, notes }
+  function notesWithReminder(k) {
+    let raw = null;
+    try { raw = localStorage.getItem(k); } catch { /* storage is blocked */ }
+    if (!raw || !raw.includes('"remindAt"')) { reminders.delete(k); return []; }
+    const before = reminders.get(k);
+    if (before && before.raw === raw) return before.notes;
+    let d = null;
+    try { d = JSON.parse(raw); } catch { /* damaged: no reminders */ }
+    const notes = (d && Array.isArray(d.notes) ? d.notes : []).filter((n) => n && n.status === 'active' && typeof n.remindAt === 'number');
+    reminders.set(k, { raw, notes });
+    return notes;
   }
 
   const announced = new Set();
@@ -266,7 +301,7 @@ window.IB = (() => {
 
   return {
     fitText, fitNow, refit, isWriting,
-    same, composing, mergeList, damagedKeys, setAside, boardImages, bookPhotos, cleanUp,
+    same, composing, mergeList, historyList, samePieces, readPieces, damagedKeys, setAside, boardImages, bookPhotos, cleanUp,
     makeBackup, readBackup, restoreBackup, dueReminders, allKeys, BOARD_KEY_RE, DATA_URL_RE,
     get frozen() { return frozen; },
   };

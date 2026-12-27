@@ -310,7 +310,7 @@
     }
     book = cleanBook(data);
     lastRaw = raw;
-    baseSnap = snapshot();
+    baseSnap = JSON.stringify(book);
   }
 
   /** Takes in changes another tab has saved since this one last looked. */
@@ -330,7 +330,7 @@
     if (!book.spreads.length) book.spreads.push({ id: uid(), items: [] });
     lastRaw = raw;
     baseSnap = JSON.stringify({ title: theirs.title, spreads: theirs.spreads });
-    if (snapshot() === before) return;
+    if (sameSnap(snapshot(), before)) return;
     if (here) {
       const i = book.spreads.findIndex((x) => x.id === here);
       book.at = i >= 0 ? i : Math.min(book.at, book.spreads.length - 1);
@@ -353,7 +353,7 @@
     try {
       localStorage.setItem(BOOK_KEY, raw);
       lastRaw = raw;
-      baseSnap = snapshot();
+      baseSnap = raw;
       saveWarned = false;
     } catch (err) {
       if (saveWarned) return;
@@ -372,11 +372,13 @@
   let undoStack = [];
   let redoStack = [];
   let lastSnap = null;
-  const snapshot = () => JSON.stringify({ title: book.title, spreads: book.spreads });
+  const spreadPieces = IB.historyList();
+  const snapshot = () => ({ title: book.title, spreads: spreadPieces(book.spreads) });
+  const sameSnap = (a, b) => a.title === b.title && IB.samePieces(a.spreads, b.spreads);
 
   function recordHistory() {
     const s = snapshot();
-    if (lastSnap !== null && s !== lastSnap) {
+    if (lastSnap !== null && !sameSnap(s, lastSnap)) {
       undoStack.push(lastSnap);
       if (undoStack.length > HISTORY_MAX) undoStack.shift();
       redoStack = [];
@@ -391,10 +393,8 @@
   }
 
   function restore(snap) {
-    let d;
-    try { d = JSON.parse(snap); } catch { return; }
     const old = book;
-    book = cleanBook({ ...d, at: old.at });
+    book = cleanBook({ title: snap.title, spreads: IB.readPieces(snap.spreads), at: old.at });
     showChange(old);
     penItem = null;
     lastSnap = snapshot();
@@ -456,6 +456,13 @@
   async function putPhoto(id, dataUrl) {
     await idbDo('readwrite', (s) => s.put(dataUrl, id));
     photoSrc.set(id, dataUrl);
+  }
+
+  /** Keeps the photos of these pages and the ones next to them; others are read again when needed. */
+  function trimPhotos() {
+    const used = new Set(book.spreads.slice(Math.max(0, book.at - 1), book.at + 2).flatMap((sp) => sp.items.map((it) => it.img)));
+    if (placing) used.add(placing.it.img);
+    for (const id of photoSrc.keys()) if (!used.has(id)) photoSrc.delete(id);
   }
 
   /** Removes stored photos that no page uses any more (runs once at start). */
@@ -727,6 +734,7 @@
     $('#export-btn').disabled = atCover;
     if (selected && !getItem(selected)) selected = null;
     if (selected) select(selected);
+    trimPhotos();
     layout();
   }
 
@@ -1893,7 +1901,7 @@
     try {
       await document.fonts.ready;
       await work();
-    } catch { hint('Could not make the file.', 2600); } finally { exporting = false; }
+    } catch { hint('Could not make the file.', 2600); } finally { exporting = false; imgCache.clear(); trimPhotos(); }
   }
 
   $('#export-btn').addEventListener('click', () => runExport(async () => {
@@ -1960,6 +1968,9 @@
     const add = async (c) => {
       const b = await toBlob(c, 'image/jpeg', 0.88);
       pages.push({ w: c.width, h: c.height, bytes: new Uint8Array(await b.arrayBuffer()) });
+      c.width = c.height = 1;            // gives the memory of each page back before the next one
+      imgCache.clear();
+      trimPhotos();
     };
     await add(await renderCover());
     for (let i = 0; i < book.spreads.length; i++) {

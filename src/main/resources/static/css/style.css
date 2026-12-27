@@ -90,10 +90,15 @@ body.string-mode #viewport { cursor: crosshair; }
   overflow: visible;
   pointer-events: none;
 }
-.string-shadow { fill: none; stroke: rgba(0,0,0,.38); stroke-width: 3.6; stroke-linecap: round; filter: url(#string-blur); }
+/* No blur, round dashes or painted hit areas here: with many strings they are what makes the board slow. */
+.string-shadow { fill: none; stroke: rgba(0,0,0,.15); stroke-width: 4.2; stroke-linecap: round; }
+.string-shadow.wide { stroke: rgba(0,0,0,.11); stroke-width: 8; }
 .string-line   { fill: none; stroke-width: 3.4; stroke-linecap: round; transition: stroke-width .12s; }
-.string-twist  { fill: none; stroke: rgba(255,255,255,.28); stroke-width: 1.2; stroke-dasharray: 2.5 4; stroke-linecap: round; }
-.string-hit    { fill: none; stroke: transparent; stroke-width: 22; pointer-events: stroke; cursor: pointer; }
+.string-twist  { fill: none; stroke: rgba(255,255,255,.28); stroke-width: 1.2; stroke-dasharray: 3.7 2.8; }
+/* too fine to see from far away or while moving */
+#board.moving .string-twist, #board.far .string-twist,
+#board.many-strings:has(.note:is(.dragging, .carried)) .string-twist { visibility: hidden; }
+.string-hit    { fill: none; stroke: transparent; stroke-width: 22; visibility: hidden; pointer-events: stroke; cursor: pointer; }
 .string-knot   { stroke: rgba(0,0,0,.25); stroke-width: 1; }
 .string-line.hover { stroke-width: 5; }
 .string-temp .string-line { opacity: .92; }
@@ -107,28 +112,28 @@ body.string-mode #viewport { cursor: crosshair; }
   --ed-t: 16%; --ed-r: 10%; --ed-b: 14%; --ed-l: 10%;
   --card-inset: 16% 10% 10% 10%;
 }
-.paper-yellow { --paper: url("/assets/paper-yellow.webp"); background-image: var(--paper); }
-.paper-pink   { --paper: url("/assets/paper-pink.webp"); background-image: var(--paper); }
-.paper-blue   { --paper: url("/assets/paper-blue.webp"); background-image: var(--paper); }
-.paper-green  { --paper: url("/assets/paper-green.webp"); background-image: var(--paper); }
-.paper-orange { --paper: url("/assets/paper-orange.webp"); background-image: var(--paper); }
-.paper-purple { --paper: url("/assets/paper-purple.webp"); background-image: var(--paper); }
+.paper-yellow { --paper: url("/assets/paper-yellow.webp"); --baked: url("/assets/note-yellow.webp"); background-image: var(--paper); }
+.paper-pink   { --paper: url("/assets/paper-pink.webp"); --baked: url("/assets/note-pink.webp"); background-image: var(--paper); }
+.paper-blue   { --paper: url("/assets/paper-blue.webp"); --baked: url("/assets/note-blue.webp"); background-image: var(--paper); }
+.paper-green  { --paper: url("/assets/paper-green.webp"); --baked: url("/assets/note-green.webp"); background-image: var(--paper); }
+.paper-orange { --paper: url("/assets/paper-orange.webp"); --baked: url("/assets/note-orange.webp"); background-image: var(--paper); }
+.paper-purple { --paper: url("/assets/paper-purple.webp"); --baked: url("/assets/note-purple.webp"); background-image: var(--paper); }
 .paper-white  {
-  --paper: url("/assets/paper-white.webp"); background-image: var(--paper);
+  --paper: url("/assets/paper-white.webp"); --baked: url("/assets/note-white.webp"); background-image: var(--paper);
   --ratio: 232 / 185; --ed-w: 500px; --paper-fs: 1;
   --inset: 44px 22px 26px 22px;
   --ed-t: 20%; --ed-r: 9%; --ed-b: 18%; --ed-l: 9%;
   --card-inset: 20% 9% 14% 9%;
 }
 .paper-spiral {
-  --paper: url("/assets/paper-spiral.webp"); background-image: var(--paper);
+  --paper: url("/assets/paper-spiral.webp"); --baked: url("/assets/note-spiral.webp"); background-image: var(--paper);
   --ratio: 360 / 132; --ed-w: 760px; --paper-fs: .9;
   --inset: 24px 18px 26px 18px;
   --ed-t: 17%; --ed-r: 5%; --ed-b: 21%; --ed-l: 5%;
   --card-inset: 17% 5% 20% 5%;
 }
 .paper-grid {
-  --paper: url("/assets/paper-grid.webp"); background-image: var(--paper);
+  --paper: url("/assets/paper-grid.webp"); --baked: url("/assets/note-grid.webp"); background-image: var(--paper);
   --ratio: 420 / 71; --ed-w: 840px; --paper-fs: .8;
   --inset: 11px 14px 5px 14px;
   --ed-t: 14%; --ed-r: 3%; --ed-b: 6%; --ed-l: 3%;
@@ -138,7 +143,8 @@ body.string-mode #viewport { cursor: crosshair; }
 /* The paper and its shadow are a layer of their own, with the text on top of it.
    A shadow filter around the text as well makes graphics cards drop the text now
    and then, most of all on white paper: never put a filter on these elements. */
-.note, .archive-card, .sb-note, #editor, #write-paper.on-paper { background-image: none; isolation: isolate; }
+.note, .archive-card, .sb-note, #editor, #write-paper.on-paper { background-image: none; }
+.archive-card, .sb-note, #editor, #write-paper.on-paper { isolation: isolate; }     /* a note has its own rotation, which does the same */
 .note::before, .archive-card::before, .sb-note::before, #editor::before, #write-paper.on-paper::before {
   content: "";
   position: absolute;
@@ -158,11 +164,16 @@ body.string-mode #viewport { cursor: crosshair; }
   cursor: grab;
 }
 .note { outline: none; }
+/* A pinned note uses a picture with the shadow already in it (tools/bake-shadows.js), 30px bigger on every side.
+   Only the few notes that are lifted or pointed at get a filter on top. */
+.note::before { inset: -30px; background-image: var(--baked); filter: none; }
+.note:is(.loose, .dragging, .carried, .stamp-target)::before, body.string-mode .note:hover::before { filter: var(--paper-shadow); }
 .note.loose { scale: 1.04; --paper-shadow: var(--shadow-loose); cursor: grab; }
 .note.dragging, .note.carried {
   scale: 1.08;
   rotate: calc(var(--rot, 0deg) + 2deg);
   --paper-shadow: var(--shadow-lifted);
+  will-change: transform;        /* a layer of its own: the board under it is not drawn again */
   cursor: grabbing;
   transition: scale .15s ease, rotate .2s ease;
 }
@@ -170,7 +181,8 @@ body.string-mode #viewport { cursor: crosshair; }
 .note.stamp-target { --paper-shadow: var(--shadow-loose) brightness(1.06); scale: 1.06; }
 .note.over-trash { opacity: .55; scale: .9; }
 body.string-mode .note { cursor: crosshair; }
-body.string-mode .note:hover { --paper-shadow: var(--shadow-pinned) brightness(1.08); }
+body.string-mode .note:hover { --paper-shadow: brightness(1.08); }
+body.string-mode .note.paper-image:hover { --paper-shadow: var(--shadow-pinned) brightness(1.08); }
 
 .note.thump { animation: thump .32s ease-out; }
 @keyframes thump {
@@ -241,14 +253,13 @@ body.string-mode .note:hover { --paper-shadow: var(--shadow-pinned) brightness(1
 /* pin: the needle tip sits exactly on the note's pin point */
 .pin {
   position: absolute;
-  width: 40px;
+  width: 72px;                   /* the pin is 40px wide; the picture has 16px around it for the shadow */
   height: auto;
-  left: calc(50% - 7px);
-  top: var(--pin-top, -22px);
-  transform-origin: 7px 42px;
+  left: calc(50% - 23px);
+  top: calc(var(--pin-top, -22px) - 16px);
+  transform-origin: 23px 58px;
   rotate: calc(-1 * var(--rot, 0deg));
   pointer-events: none;
-  filter: drop-shadow(4px 7px 3px rgba(0,0,0,.38));
   z-index: 2;
 }
 .pin.drop { animation: pin-drop .42s cubic-bezier(.25,.9,.3,1.2); }

@@ -168,7 +168,7 @@ cd desktop
 npm test
 ```
 
-This starts the real app, hidden and with empty temporary profiles, and checks saving, backing up, restoring, damaged data and full storage. It takes about a minute and never touches your own board.
+This starts the real app, hidden and with empty temporary profiles, and checks saving, backing up, restoring, damaged data and full storage (`backup.test.js`), and what you see and do on the board and in the scrapbook (`board.test.js`). It takes about two minutes and never touches your own board.
 
 ### Mac
 
@@ -219,6 +219,8 @@ The image runs as a non-root user.
 ## Assets
 
 The web-sized images and the font are in `src/main/resources/static/assets/`. The papers, pin, yarn, bin, archive drawer and app icon were made for this project; `tools/make-images.py` draws them all except the icon, which is put together from the note and the pin. The stamp is cut from a CC0 photo on Wikimedia Commons and the cork is from Unsplash. `Image Sources.txt` has the links.
+
+The `note-*.webp` and `pin-shadow.webp` files are the papers and the pin with their shadow already drawn in, because blurring hundreds of shadows live is slow. After changing a paper or the pin, make them again with `node tools/bake-shadows.js`.
 
 ## Settings, fonts and credits
 

@@ -76,6 +76,9 @@
   const DAMPING = 0.975;
   const SLACK = 1.07;
   const ITERATIONS = 14;
+  const MANY_STRINGS = 60;                     // from here on small details are left out while dragging
+  const REST = 0.03;                           // less movement than this counts as none
+  const CALM_FRAMES = 45;                      // a string this long without movement is left alone
 
   // --------------------------------------------------------------- elements
   const $ = (sel) => document.querySelector(sel);
@@ -405,7 +408,7 @@
     state.areas = b.areas;
     if (b.view) state.view = b.view;
     lastRaw = raw;
-    baseSnap = snapshot();
+    baseSnap = JSON.stringify({ notes: state.notes, strings: state.strings, areas: state.areas });
     return true;
   }
 
@@ -424,7 +427,7 @@
     state.strings = state.strings.filter((x) => ids.has(x.a) && ids.has(x.b));
     lastRaw = raw;
     baseSnap = JSON.stringify({ notes: theirs.notes, strings: theirs.strings, areas: theirs.areas });
-    if (snapshot() === before) return;
+    if (sameSnap(snapshot(), before)) return;
     if (gesture && ((gesture.note && !getNote(gesture.note.id)) || (gesture.area && !state.areas.includes(gesture.area)))) gesture = null;
     if (carrying && !getNote(carrying.id)) state.notes.push(carrying);
     rebuild();
@@ -442,7 +445,7 @@
     try {
       localStorage.setItem(boardKey(boards.active), raw);
       lastRaw = raw;
-      baseSnap = snapshot();
+      baseSnap = raw;
       saveWarned = false;
     } catch (err) {
       if (saveWarned) return;
@@ -473,11 +476,14 @@
   let undoStack = [];
   let redoStack = [];
   let lastSnap = null;
-  const snapshot = () => JSON.stringify({ notes: state.notes, strings: state.strings, areas: state.areas });
+  const SNAP_KEYS = ['notes', 'strings', 'areas'];
+  const pieces = { notes: IB.historyList(), strings: IB.historyList(), areas: IB.historyList() };
+  const snapshot = () => Object.fromEntries(SNAP_KEYS.map((k) => [k, pieces[k](state[k])]));
+  const sameSnap = (a, b) => SNAP_KEYS.every((k) => IB.samePieces(a[k], b[k]));
 
   function recordHistory() {
     const s = snapshot();
-    if (lastSnap !== null && s !== lastSnap) {
+    if (lastSnap !== null && !sameSnap(s, lastSnap)) {
       undoStack.push(lastSnap);
       if (undoStack.length > HISTORY_MAX) undoStack.shift();
       redoStack = [];
@@ -517,9 +523,7 @@
   }
 
   function restoreSnap(s) {
-    let d;
-    try { d = JSON.parse(s); } catch { return; }
-    const b = parseBoard(d);
+    const b = parseBoard(Object.fromEntries(SNAP_KEYS.map((k) => [k, IB.readPieces(s[k])])));
     state.notes = b.notes;
     state.strings = b.strings;
     state.areas = b.areas;
@@ -884,19 +888,21 @@
   function applyView() {
     const v = state.view;
     board.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`;
-    zoomLabel.textContent = Math.round(v.s * 100) + '%';
+    board.classList.toggle('far', v.s < 0.5);
+    const zoom = Math.round(v.s * 100) + '%';
+    if (zoomLabel.textContent !== zoom) zoomLabel.textContent = zoom;
   }
 
-  let zoomTimer = 0;
-  /** While zooming the board is only scaled; it is drawn sharply again once the zooming stops. */
-  function smoothZoom() {
-    board.style.willChange = 'transform';
-    clearTimeout(zoomTimer);
-    zoomTimer = setTimeout(() => { board.style.willChange = ''; }, 180);
+  let smoothTimer = 0;
+  /** While the view moves the graphics card only shifts and scales the board; it is drawn sharply again once that stops. */
+  function smoothView() {
+    if (!smoothTimer) { board.style.willChange = 'transform'; board.classList.add('moving'); }
+    clearTimeout(smoothTimer);
+    smoothTimer = setTimeout(() => { smoothTimer = 0; board.style.willChange = ''; board.classList.remove('moving'); }, 180);
   }
 
   function zoomAt(cx, cy, factor) {
-    smoothZoom();
+    smoothView();
     const v = state.view;
     const ns = clamp(v.s * factor, MIN_ZOOM, MAX_ZOOM);
     const k = ns / v.s;
@@ -921,7 +927,7 @@
   function makePin() {
     const img = document.createElement('img');
     img.className = 'pin';
-    img.src = '/assets/pin.webp';
+    img.src = '/assets/pin-shadow.webp';
     img.alt = '';
     img.draggable = false;
     return img;
@@ -1203,6 +1209,7 @@
       this.n = segments;
       this.pts = [];
       this.freeEnd = false;
+      this.calm = 0;               // frames without movement
       for (let i = 0; i <= segments; i++) {
         const t = i / segments;
         const x = a.x + (b.x - a.x) * t;
@@ -1227,6 +1234,12 @@
       const w = Math.max(24, t.getComputedTextLength()) + 18;
       for (const [k, v] of [['x', -w / 2], ['y', -13], ['width', w], ['height', 26], ['rx', 2]]) rect.setAttribute(k, v);
       this.tag = g;
+      this.placeTag();
+    }
+
+    placeTag() {
+      const m = this.pts[Math.round(this.n / 2)];
+      this.tag.setAttribute('transform', `translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`);
     }
 
     makeEls() {
@@ -1236,8 +1249,10 @@
         parent.append(p);
         return p;
       };
-      this.shadow = mk('string-shadow', gShadows);
+      this.shadow = document.createElementNS(SVG_NS, 'g');       // two lines, wide and narrow, look like a soft edge
       this.shadow.setAttribute('transform', 'translate(5 9)');
+      gShadows.append(this.shadow);
+      this.shades = [mk('string-shadow wide', this.shadow), mk('string-shadow', this.shadow)];
       this.line = mk('string-line', gLines);
       this.line.setAttribute('stroke', COLORS[this.color]);
       this.twist = mk('string-twist', gLines);
@@ -1260,14 +1275,14 @@
       }
     }
 
-    step(a, b) {
+    step(a, b, damping = DAMPING) {
       const pts = this.pts, n = this.n;
       const last = this.freeEnd ? n + 1 : n;
       let motion = 0;
       for (let i = 1; i < last; i++) {
         const p = pts[i];
-        const vx = (p.x - p.px) * DAMPING;
-        const vy = (p.y - p.py) * DAMPING;
+        const vx = (p.x - p.px) * damping;
+        const vy = (p.y - p.py) * damping;
         p.px = p.x; p.py = p.y;
         p.x += vx;
         p.y += vy + GRAVITY;
@@ -1287,7 +1302,7 @@
         for (let i = 0; i < n; i++) {
           const p = pts[i], q = pts[i + 1];
           const dx = q.x - p.x, dy = q.y - p.y;
-          const d = Math.hypot(dx, dy) || 1e-4;
+          const d = Math.sqrt(dx * dx + dy * dy) || 1e-4;     // much faster than Math.hypot
           if (d <= seg) continue;                 // string is slack: no push, only pull
           const wp = i === 0 ? 0 : 1;
           const wq = i + 1 === n && !this.freeEnd ? 0 : 1;
@@ -1299,6 +1314,31 @@
         }
       }
       return motion / (n + 1);
+    }
+
+    /** Lets it hang still at once, so opening a board does not show every string falling. */
+    settle(a, b) {
+      const span = Math.hypot(b.x - a.x, b.y - a.y);
+      const sag = Math.sqrt(3 / 8 * (span * (SLACK - 1) + 14) * Math.max(Math.abs(b.x - a.x), span * 0.15));
+      this.pts.forEach((p, i) => {
+        const t = i / this.n;
+        p.y += 4 * sag * t * (1 - t);
+        p.py = p.y;
+      });
+      for (let i = 0, still = 0; i < 600 && still < 5; i++) {
+        this.step(a, b, 0.9);
+        let moved = 0;
+        for (const p of this.pts) moved += Math.abs(p.x - p.px) + Math.abs(p.y - p.py);
+        still = moved / (this.n + 1) > REST ? 0 : still + 1;
+      }
+      this.calm = CALM_FRAMES;
+    }
+
+    /** Resting, with both ends still where they should be. */
+    resting(a, b) {
+      if (this.calm < CALM_FRAMES) return false;
+      const p = this.pts[0], q = this.pts[this.n];
+      return p.x === a.x && p.y === a.y && q.x === b.x && q.y === b.y;
     }
 
     pathData() {
@@ -1315,8 +1355,10 @@
 
     draw() {
       const d = this.pathData();
+      if (d === this.drawn) return;
+      this.drawn = d;
       const pts = this.pts, end = pts[pts.length - 1];
-      this.shadow.setAttribute('d', d);
+      for (const s of this.shades) s.setAttribute('d', d);
       this.line.setAttribute('d', d);
       this.twist.setAttribute('d', d);
       if (this.hit) this.hit.setAttribute('d', d);
@@ -1324,10 +1366,7 @@
       k0.setAttribute('cx', pts[0].x.toFixed(1)); k0.setAttribute('cy', pts[0].y.toFixed(1));
       k1.setAttribute('cx', end.x.toFixed(1)); k1.setAttribute('cy', end.y.toFixed(1));
       k1.style.display = this.freeEnd ? 'none' : '';
-      if (this.tag) {
-        const m = pts[Math.round(this.n / 2)];
-        this.tag.setAttribute('transform', `translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})`);
-      }
+      if (this.tag) this.placeTag();
     }
 
     remove() {
@@ -1348,15 +1387,23 @@
     return [pinPoint(a), pinPoint(b)];
   }
 
-  function ensureRope(s) {
+  /** Puts a string on the board. It keeps its two notes at hand: looking them up for every frame is slow. */
+  function hang(r, s) {
+    r.notes = [getNote(s.a), getNote(s.b)];
+    ropes.set(s.id, r);
+  }
+
+  /** before: the strings of a board that is being drawn again. The ones that did not move keep their shape. */
+  function ensureRope(s, before) {
     if (ropes.has(s.id)) return;
     const ends = ropeEnds(s);
     if (!ends) return;
     const r = new Rope(s.id, s.color, ends[0], ends[1], segmentsFor(ends[0], ends[1]), s.label);
-    // start already hanging so a page load doesn't show every string falling
-    for (let i = 0; i < 160; i++) r.step(ends[0], ends[1]);
+    const old = before && before.get(s.id);
+    if (old && old.resting(ends[0], ends[1])) { r.pts = old.pts; r.n = old.n; r.calm = old.calm; }
+    else r.settle(ends[0], ends[1]);
     r.draw();
-    ropes.set(s.id, r);
+    hang(r, s);
   }
 
   function removeRope(id) {
@@ -1364,9 +1411,9 @@
     if (r) { r.remove(); ropes.delete(id); }
   }
 
-  function syncRopes() {
+  function syncRopes(before) {
     for (const s of state.strings) {
-      if (ropeEnds(s)) ensureRope(s);
+      if (ropeEnds(s)) ensureRope(s, before);
       else removeRope(s.id);
     }
     wakeRopes();
@@ -1385,7 +1432,7 @@
       // keep the motion of the string that was in the user's hand
       r.pts = tempRope.pts.map((p) => ({ ...p }));
     }
-    ropes.set(s.id, r);
+    hang(r, s);
     wakeRopes();
     save();
     return true;
@@ -1415,11 +1462,10 @@
 
   const falling = new Set();
   let rafId = 0;
-  let idle = 0;
   let lastT = 0;
 
   function wakeRopes() {
-    idle = 0;
+    board.classList.toggle('many-strings', ropes.size > MANY_STRINGS);
     if (!rafId) { lastT = performance.now(); rafId = requestAnimationFrame(tick); }
   }
 
@@ -1427,28 +1473,28 @@
     rafId = 0;
     const steps = clamp(Math.round((t - lastT) / 16.7), 1, 3);
     lastT = t;
-    let motion = 0;
-    for (let k = 0; k < steps; k++) {
-      for (const s of state.strings) {
-        const r = ropes.get(s.id);
-        if (!r) continue;
-        const ends = ropeEnds(s);
-        if (ends) motion = Math.max(motion, r.step(ends[0], ends[1]));
-      }
-      for (const r of falling) {
-        r.step(r.pts[0], null);
-        motion = 1;
-      }
-      if (tempRope) {
-        const from = getNote(stringMode.from);
-        if (from) motion = Math.max(motion, tempRope.step(pinPoint(from), toBoard(pointer.x, pointer.y)));
-      }
+    let moving = falling.size > 0 || !!tempRope;
+    for (const r of ropes.values()) {
+      const [na, nb] = r.notes;
+      if (na.status !== 'active' || nb.status !== 'active') continue;
+      const a = pinPoint(na), b = pinPoint(nb);
+      if (r.resting(a, b)) continue;             // a string at rest costs nothing until one of its notes moves
+      let motion = 0;
+      for (let k = 0; k < steps; k++) motion = Math.max(motion, r.step(a, b));
+      r.calm = motion > REST ? 0 : r.calm + 1;
+      r.draw();
+      moving = true;
     }
-    for (const r of ropes.values()) r.draw();
-    for (const r of falling) r.draw();
-    if (tempRope) tempRope.draw();
-    idle = motion > 0.03 ? 0 : idle + 1;
-    if (idle < 45 || tempRope) rafId = requestAnimationFrame(tick);
+    for (const r of falling) {
+      for (let k = 0; k < steps; k++) r.step(r.pts[0], null);
+      r.draw();
+    }
+    if (tempRope) {
+      const from = getNote(stringMode.from);
+      if (from) for (let k = 0; k < steps; k++) tempRope.step(pinPoint(from), toBoard(pointer.x, pointer.y));
+      tempRope.draw();
+    }
+    if (moving) rafId = requestAnimationFrame(tick);
   }
 
   // ------------------------------------------------------------ string mode
@@ -1513,6 +1559,8 @@
     redrawEditorCanvas();
   }
 
+  let edDone = null;           // picture of the finished lines, so only the line being drawn is drawn again
+
   function redrawEditorCanvas() {
     if (!editing) return;
     const p = PAPERS[editing.paper];
@@ -1523,7 +1571,22 @@
     edCtx.lineJoin = 'round';
     edCtx.lineWidth = DRAW_W;
     edCtx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#2a2118';
-    for (const s of edStrokes) edCtx.stroke(new Path2D(strokePath(s)));
+    for (const s of edStrokes) if (s !== curStroke) edCtx.stroke(new Path2D(strokePath(s)));
+    if (!curStroke) return;
+    edDone = mkCanvas(editorCanvas.width, editorCanvas.height);
+    edDone.getContext('2d').drawImage(editorCanvas, 0, 0);
+    drawCurStroke();
+  }
+
+  /** Follows the pencil: the finished lines come from edDone. */
+  function drawCurStroke() {
+    if (!edDone) { redrawEditorCanvas(); return; }
+    edCtx.save();
+    edCtx.setTransform(1, 0, 0, 1, 0, 0);
+    edCtx.globalCompositeOperation = 'copy';
+    edCtx.drawImage(edDone, 0, 0);
+    edCtx.restore();
+    edCtx.stroke(new Path2D(strokePath(curStroke)));
   }
 
   function setDrawMode(on) {
@@ -1559,15 +1622,16 @@
   editorCanvas.addEventListener('pointermove', (e) => {
     if (!curStroke) return;
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    let left = MAX_DRAW_POINTS - edPoints();
     for (const ev of evs.length ? evs : [e]) {
-      if (edPoints() >= MAX_DRAW_POINTS) break;
+      if (left <= 0) break;
       const [x, y] = edPoint(ev);
       const lx = curStroke[curStroke.length - 2], ly = curStroke[curStroke.length - 1];
-      if (Math.hypot(x - lx, y - ly) >= 6) curStroke.push(x, y);
+      if (Math.hypot(x - lx, y - ly) >= 6) { curStroke.push(x, y); left--; }
     }
-    redrawEditorCanvas();
+    drawCurStroke();
   });
-  const endStroke = () => { curStroke = null; };
+  const endStroke = () => { curStroke = null; edDone = null; };
   editorCanvas.addEventListener('pointerup', endStroke);
   editorCanvas.addEventListener('pointercancel', endStroke);
 
@@ -1640,6 +1704,8 @@
     editing = null;
     drawMode = false;
     curStroke = null;
+    edDone = null;
+    editorCanvas.width = editorCanvas.height = 1;      // gives its memory back
     editorText.blur();
   }
 
@@ -1691,6 +1757,7 @@
       landing = false;
       anim.cancel();
       backdrop.hidden = true;
+      editorCanvas.width = editorCanvas.height = 1;
       const n = {
         id: uid(), text, paper: ed.paper, x: 0, y: 0,
         rot: Math.round((Math.random() * 8 - 4) * 10) / 10,
@@ -1739,8 +1806,8 @@
     if (carrying) {
       const s = sizeOf(carrying);
       const b = toBoard(pointer.x, pointer.y);
+      markDropTargets(pointer.x, pointer.y, null);          // first: it measures, and moving a note makes that slow
       moveNote(carrying, b.x - s.w / 2, b.y - Math.min(40, s.h / 2));
-      markDropTargets(pointer.x, pointer.y, null);
     } else if (gesture && gesture.type === 'note' && gesture.moved) {
       const b = toBoard(pointer.x, pointer.y);
       const x = b.x - gesture.offX, y = b.y - gesture.offY;
@@ -1899,6 +1966,7 @@
       v.s = ns;
       v.x = mx - (gesture.mx - gesture.vx) * k;
       v.y = my - (gesture.my - gesture.vy) * k;
+      smoothView();
       clampView();
       applyView();
       return;
@@ -1913,6 +1981,7 @@
       viewport.classList.add('panning');
       state.view.x = gesture.vx + (e.clientX - gesture.sx);
       state.view.y = gesture.vy + (e.clientY - gesture.sy);
+      smoothView();
       clampView();
       applyView();
     } else if (gesture.type === 'marquee') {
@@ -1934,8 +2003,8 @@
           noteEls.get(note.id).classList.add('dragging');
         }
       }
-      followPointer();
       markDropTargets(e.clientX, e.clientY, noteEls.get(gesture.note.id));
+      followPointer();
     }
   });
 
@@ -2001,6 +2070,7 @@
     } else {
       state.view.x -= e.deltaX;
       state.view.y -= e.deltaY;
+      smoothView();
       clampView();
       applyView();
       followPointer();
@@ -2309,7 +2379,17 @@
     archivePanel.classList.add('open');
     archivePanel.setAttribute('aria-hidden', 'false');
   }
+  let archiveTimer = 0;
   function closeArchive() {
+    if (archivePanel.classList.contains('open')) {
+      // once it has slid away its cards and pictures only take up memory
+      clearTimeout(archiveTimer);
+      archiveTimer = setTimeout(() => {
+        if (archivePanel.classList.contains('open')) return;
+        archiveList.textContent = '';
+        trimImages();
+      }, 400);
+    }
     archivePanel.classList.remove('open');
     archivePanel.setAttribute('aria-hidden', 'true');
   }
@@ -2565,6 +2645,7 @@
       const src = await getImage(n.img);
       if (src) images[n.img] = src;
     }
+    trimImages();
     if (Object.keys(images).length) data.images = images;
     out.push(JSON.stringify(data), DATA_END, '');
     download(new Blob([out.join('\n')], { type: 'text/plain;charset=utf-8' }), fileBase() + '.txt');
@@ -2988,7 +3069,7 @@
   $('#export-img-btn').addEventListener('click', () => {
     if (busy()) return;
     closePanels();
-    exportBoardImage().catch(() => hint('Could not make the picture.', 2500));
+    exportBoardImage().catch(() => hint('Could not make the picture.', 2500)).finally(() => imgCache.clear());
   });
 
   // ----------------------------------------------------------------- pictures
@@ -3009,6 +3090,12 @@
   async function putImage(id, dataUrl) {
     await idbDo('readwrite', (s) => s.put(dataUrl, id));
     imageSrc.set(id, dataUrl);
+  }
+
+  /** Forgets pictures that are not on the board now. They are read from the device again when needed. */
+  function trimImages() {
+    const used = new Set(state.notes.filter((n) => n.status === 'active').map((n) => n.img));
+    for (const id of imageSrc.keys()) if (!used.has(id)) imageSrc.delete(id);
   }
 
   function showImage(img, id) {
@@ -3098,6 +3185,7 @@
     tearCanvas.style.height = Math.round(t.h * t.ds) + 'px';
     tearCanvas.width = Math.round(t.w * t.ds * dpr);
     tearCanvas.height = Math.round(t.h * t.ds * dpr);
+    t.shown = null;
     drawTear();
   }
 
@@ -3133,6 +3221,7 @@
     c.globalCompositeOperation = 'source-atop';
     c.drawImage(t.rim, 0, 0);
     c.globalCompositeOperation = 'source-over';
+    t.shown = null;
   }
 
   function drawTear() {
@@ -3141,13 +3230,18 @@
     const sx = tearCanvas.width / t.w;
     tearCtx.setTransform(1, 0, 0, 1, 0, 0);
     tearCtx.clearRect(0, 0, tearCanvas.width, tearCanvas.height);
+    if (!t.shown) {
+      // the picture with its shadow is drawn once; only the dashed line changes while dragging
+      t.shown = mkCanvas(tearCanvas.width, tearCanvas.height);
+      const c = t.shown.getContext('2d');
+      c.setTransform(sx, 0, 0, sx, 0, 0);
+      c.shadowColor = 'rgba(0,0,0,.45)';
+      c.shadowBlur = 14 * sx;
+      c.shadowOffsetY = 6 * sx;
+      c.drawImage(t.comp, 0, 0);
+    }
+    tearCtx.drawImage(t.shown, 0, 0);
     tearCtx.setTransform(sx, 0, 0, sx, 0, 0);
-    tearCtx.save();
-    tearCtx.shadowColor = 'rgba(0,0,0,.45)';
-    tearCtx.shadowBlur = 14 * sx;
-    tearCtx.shadowOffsetY = 6 * sx;
-    tearCtx.drawImage(t.comp, 0, 0);
-    tearCtx.restore();
     if (t.path && t.path.length > 1) {
       tearCtx.lineCap = 'round';
       tearCtx.lineJoin = 'round';
@@ -3327,6 +3421,7 @@
 
   function closeTear() {
     tearing = null;
+    tearCanvas.width = tearCanvas.height = 1;          // gives its memory back
     tearBackdrop.hidden = true;
     tearStage.querySelectorAll('.tear-piece').forEach((p) => p.remove());
   }
@@ -3727,7 +3822,7 @@
       return cleanNote({ ...c, id: uid(), x: n.x + 36, y: n.y + 36, createdAt: Date.now() });
     });
     batch(() => copies.forEach((c) => { state.notes.push(c); createNoteEl(c); pinNote(c); }));
-    if (picked.size) { clearPicked(); copies.forEach((c) => setPicked(c, true)); }
+    if (picked.size) { clearPicked(); copies.forEach((c) => setPicked(c, true)); updateMultiBar(); }
   }
 
   function trashAll(notes) {
@@ -3762,12 +3857,12 @@
   const multiBar = $('#multi-bar');
   const pickedNotes = () => state.notes.filter((n) => picked.has(n.id));
 
+  /** Call updateMultiBar() after the last one: it measures the page, which is slow to do for every note. */
   function setPicked(n, on) {
     if (on) picked.add(n.id); else picked.delete(n.id);
     noteEls.get(n.id)?.classList.toggle('picked', on);
-    updateMultiBar();
   }
-  function togglePicked(n) { setPicked(n, !picked.has(n.id)); }
+  function togglePicked(n) { setPicked(n, !picked.has(n.id)); updateMultiBar(); }
   function clearPicked() {
     for (const id of picked) noteEls.get(id)?.classList.remove('picked');
     picked.clear();
@@ -3775,6 +3870,7 @@
   }
   function pickAll() {
     for (const n of state.notes) if (n.status === 'active') setPicked(n, true);
+    updateMultiBar();
   }
   function updateMultiBar() {
     multiBar.hidden = !picked.size;
@@ -3808,12 +3904,14 @@
     g.box.hidden = false;
     Object.assign(g.box.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: b - t + 'px' });
     const p = toBoard(l, t), q = toBoard(r, b);
+    let changed = false;
     for (const n of state.notes) {
       if (n.status !== 'active') continue;
       const s = sizeOf(n);
       const inside = n.x < q.x && n.x + s.w > p.x && n.y < q.y && n.y + s.h > p.y;
-      if (picked.has(n.id) !== (inside || g.before.has(n.id))) setPicked(n, !picked.has(n.id));
+      if (picked.has(n.id) !== (inside || g.before.has(n.id))) { setPicked(n, !picked.has(n.id)); changed = true; }
     }
+    if (changed) updateMultiBar();
   }
   function endMarquee(g) { g.box.remove(); }
 
@@ -4301,6 +4399,7 @@
     searchPanel.setAttribute('aria-hidden', 'false');
     searchPanel.inert = false;
     searchBtn.setAttribute('aria-expanded', 'true');
+    searched = new Map();
     renderSearch();
     searchInput.focus({ preventScroll: true });
     searchInput.select();
@@ -4309,7 +4408,16 @@
     if (searchPanel.contains(document.activeElement)) document.activeElement.blur();
     searchPanel.classList.remove('open');
     searchPanel.setAttribute('aria-hidden', 'true');
+    searched = new Map();
     searchBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  // The other corkboards are read once each time the panel opens, not at every letter.
+  let searched = new Map();
+  function notesToSearch(id) {
+    if (id === boards.active) return state.notes;
+    if (!searched.has(id)) searched.set(id, parseBoard(readBoard(id)).notes);
+    return searched.get(id);
   }
 
   function renderSearch() {
@@ -4323,8 +4431,7 @@
     }
     const found = [];
     for (const b of boards.list) {
-      const notes = b.id === boards.active ? state.notes : parseBoard(readBoard(b.id)).notes;
-      for (const n of notes) {
+      for (const n of notesToSearch(b.id)) {
         const hay = fold([noteTitle(n), n.details || '', ...(n.checks || []).map((c) => c.t), ...(n.tags || []).map((t) => '#' + t)].join(' '));
         if (words.every((w) => hay.includes(w))) found.push({ n, b });
       }
@@ -4590,6 +4697,7 @@
   /** Throws away every note element and string and draws the board again from state. */
   function rebuild() {
     buildGen++;
+    const before = new Map(ropes);
     for (const r of ropes.values()) r.remove();
     ropes.clear();
     for (const r of falling) r.remove();
@@ -4604,8 +4712,9 @@
     if (gesture && gesture.type === 'note' && gesture.moved) gesture.group.forEach((g) => noteEls.get(g.note.id)?.classList.add('dragging'));
     renderAreas();
     updateMultiBar();
-    syncRopes();
+    syncRopes(before);
     updateCounters();
+    trimImages();
     if (archivePanel.classList.contains('open')) renderArchive();
     if (boardsPanel.classList.contains('open')) renderBoards();
   }

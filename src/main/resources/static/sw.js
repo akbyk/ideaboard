@@ -5,14 +5,14 @@
  * network when there is one, so a new deploy shows up right away; the saved copy
  * is only used offline. Pictures and fonts never change, so they come from the copy.
  */
-const CACHE = 'ideaboard-3';
+const CACHE = 'ideaboard-4';
 const PAPERS = ['yellow', 'pink', 'blue', 'green', 'orange', 'purple', 'white', 'grid', 'spiral'];
 const FILES = [
   '/', '/scrapbook.html', '/css/style.css', '/css/scrapbook.css',
   '/js/shared.js', '/js/app.js', '/js/scrapbook.js', '/favicon.svg', '/manifest.json',
   '/assets/alazsays.woff2', '/assets/opendyslexic.woff2', '/assets/icon-192.png',
-  ...['cork', 'pin', 'yarn', 'stamp', 'trash', 'archive', 'cover', 'desk', 'page'].map((n) => `/assets/${n}.webp`),
-  ...PAPERS.map((p) => `/assets/paper-${p}.webp`),
+  ...['cork', 'pin', 'pin-shadow', 'yarn', 'stamp', 'trash', 'archive', 'cover', 'desk', 'page'].map((n) => `/assets/${n}.webp`),
+  ...PAPERS.flatMap((p) => [`/assets/paper-${p}.webp`, `/assets/note-${p}.webp`]),
 ];
 
 /** One name per page: hosts may serve /scrapbook.html as /scrapbook. */
